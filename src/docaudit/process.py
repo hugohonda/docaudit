@@ -51,6 +51,7 @@ from docaudit.policies import (
     GarbledText,
     GazetteFormat,
     StampFormat,
+    _is_alike,  # pyright: ignore[reportPrivateUsage] - a mesma regra da troca partilhada dos sinais
     _machine_chunks,  # pyright: ignore[reportPrivateUsage] - a mesma regra de texto composto dos sinais
     date_in_words,
     entities_of,
@@ -1228,21 +1229,19 @@ def _printed(
     page: Page,
     lines: Sequence[Chunk],
     same_by_line: Mapping[str, Sequence[OtherReading]],
-    alike: Mapping[str, Callable[[str], bool]],
 ) -> Entity:
     """A entidade que falha, com quem mostra que o erro é do documento, se alguém mostra.
 
     As duas provas da cascata: o valor só está em texto composto, que nenhum
     leitor reconheceu; ou outra família leu o mesmo valor inválido na linha.
-    A segunda não vale na troca que as famílias fazem juntas, em `alike`, pelo
-    nome da verificação.
+    A segunda não vale na troca que as famílias fazem juntas (`Entity.alike`).
     """
     if entity.state is not EntityState.FAILED:
         return entity
     touched = [c for c in lines if c.id in entity.chunk_ids]
     if not _machine_chunks(page, touched):
         return entity.model_copy(update={"printed": TextLayerReader.name})
-    if (shared := alike.get(entity.kind)) is not None and shared(entity.value):
+    if entity.alike:
         return entity
     for line in entity.chunk_ids:
         for other in same_by_line.get(line, ()):
@@ -1355,9 +1354,7 @@ def _confirm_stage(
             )
         values = ", ".join(dict.fromkeys(value for _, value, _ in before))
         failing = {(c.name, value) for c, value, _ in before}
-        alike = ", ".join(
-            dict.fromkeys(v for c, v, _ in before if c.check.alike is not None and c.check.alike(v))
-        )
+        alike = ", ".join(dict.fromkeys(v for c, v, _ in before if _is_alike(c.check, v)))
         for backend in families:
             who = f"releitura por {backend.name}"
             try:
@@ -2367,15 +2364,12 @@ def run_pipeline(
         ]
         for line, readings in beside.items()
     }
-    alike = {c.name: c.alike for c in entity_checks if c.alike is not None}
     found: list[Entity] = []
     for page in selected:
         lines = sorted(by_page.get(page.index, ()), key=reading_order_key)
         by_id = {c.id: c for c in lines}
         found.extend(
-            _also_read(
-                _printed(e, page, lines, same_by_line, alike), by_id, run.displaced, beside, bare
-            )
+            _also_read(_printed(e, page, lines, same_by_line), by_id, run.displaced, beside, bare)
             for e in entities_of(entity_checks, page, lines, spans=spans)
         )
 
