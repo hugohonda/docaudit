@@ -1487,6 +1487,7 @@ class Result(_Frozen):
             i in lines and page.composes(lines[i]) for i in entity.chunk_ids
         ):
             found.append(fact("composed_text", entity))
+        readings = self.readings(entity)
         found.extend(
             Evidence(
                 kind="other_reading",
@@ -1496,11 +1497,11 @@ class Result(_Frozen):
                 chunk_ids=(other.line,),
                 value=other.value,
             )
-            for other in self.readings(entity)
+            for other in readings
         )
         # O leitor que leu igual e não deixou linha em `others`: a linha dele
         # saiu com o mesmo texto da que entrou, e não há linha para abrir.
-        listed = {f.source for f in found if f.kind == "other_reading" and f.agrees}
+        listed = {other.reading.source for other in readings}
         found.extend(
             Evidence(kind="other_reading", agrees=True, source=reader, page=entity.page)
             for reader in entity.also_read_by

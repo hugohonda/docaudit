@@ -1291,12 +1291,11 @@ def _also_read(
         for source, text in (*displaced.get(line, ()), *others):
             if source not in own:
                 read.setdefault(source, {})[text] = None
-    digits = _digits(entity.value) if entity.kind == bare else ""
-
-    def same(texts: Iterable[str]) -> bool:
-        return digits in _numbers(texts) if digits else entity.is_in(" ".join(texts))
-
-    also = tuple(reader for reader, texts in read.items() if same(texts))
+    if entity.kind == bare:
+        digits = _digits(entity.value)
+        also = tuple(reader for reader, texts in read.items() if digits in _numbers(texts))
+    else:
+        also = tuple(reader for reader, texts in read.items() if entity.is_in(" ".join(texts)))
     return entity.model_copy(update={"also_read_by": also}) if also else entity
 
 

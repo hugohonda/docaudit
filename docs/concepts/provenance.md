@@ -186,6 +186,14 @@ cara de leitura na página que não consegue ler. `Result.review()` lista com
 outro leitor o lesse. O valor com dígito verificador que confere não entra: a
 regra o prova.
 
+A ocorrência e a linha usam a mesma regra para o valor em reais, e não os
+mesmos leitores. `Chunk.unconfirmed` compara só com as linhas baratas que
+saíram do lugar. `Entity.also_read_by` conta também a camada de OCR e a
+releitura de `confirm=`: um valor pode ter outro leitor na ocorrência e o
+número dele seguir em `unconfirmed` na linha. Nos outros campos, como a data,
+a comparação é pela chave no texto junto de cada leitor, e o pedaço de um
+número maior ainda conta.
+
 Três limites. O leitor que devolve a página como um bloco só tem no lugar dele
 todas as linhas baratas da página, e ali o mesmo lugar é a página inteira. Dois
 leitores da mesma família erram juntos: a lista traz os nomes, e quem chama
