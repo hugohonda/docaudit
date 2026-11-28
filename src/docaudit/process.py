@@ -614,7 +614,8 @@ def _replace_read(
     Cada linha barata que saiu com outro texto vai ao lado da linha cara do
     mesmo lugar, a de maior interseção com ela. `displaced` recebe, por linha
     cara, toda linha barata que saiu do lugar dela, também a de mesmo texto:
-    é o que diz quem mais leu um valor ali (`_also_read`).
+    é o que diz quem mais leu um valor ali (`_also_read`). A linha cara sai já
+    comparada com as que saíram do lugar dela (`_compared`).
     """
     kept: list[Chunk] = []
     replaced: list[OtherReading] = []
@@ -625,14 +626,14 @@ def _replace_read(
                 displaced.setdefault(s.id, []).append(_Left(c.source, c.text))
         else:
             kept.append(c.model_copy(update={"reading_order": None}))
-    return [*strong, *kept], replaced
+    return [*(_compared(s, displaced.get(s.id, ())) for s in strong), *kept], replaced
 
 
 def _digits(text: str) -> str:
     return re.sub(r"[^0-9]", "", text)
 
 
-_NUMBER = re.compile(r"[0-9][0-9.,/\-]*[0-9]|[0-9]")
+_NUMBER = re.compile(r"[0-9](?:[0-9.,/\-]*[0-9])?")
 """Um número como está impresso: os dígitos com os separadores entre eles, sem espaço."""
 
 
@@ -1890,10 +1891,6 @@ def _strong_stage(
             run.others.extend(lost)
             merged, replaced = _replace_read(cheap, accepted, run.displaced)
             run.others.extend(replaced)
-            entered = {s.id for s in accepted}
-            merged = [
-                _compared(c, run.displaced.get(c.id, ())) if c.id in entered else c for c in merged
-            ]
             # A linha barata que sobra fora das caixas do leitor caro fica
             # porque ninguém a releu. A linha mal decodificada é a exceção
             # quando o leitor caro leu a folha inteira: ela é lixo por
