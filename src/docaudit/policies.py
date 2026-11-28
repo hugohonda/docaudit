@@ -1112,16 +1112,20 @@ def _value_of(check: Check, match: re.Match[str]) -> tuple[int, int, str]:
     return match.start(group), match.end(group), match.group(group)
 
 
-def failures(check: Check, text: str) -> int:
+def _is_alike(check: Check, value: str) -> bool:
+    """Se o valor que falha é a troca que as famílias fazem juntas (`Check.alike`)."""
+    return check.alike is not None and check.alike(value)
+
+
+def failures(check: Check, text: str, counts: Callable[[str], bool] | None = None) -> int:
     """Quantas ocorrências da forma impressa de `check` no texto falham a verificação.
 
     O texto passa antes por `fold_lookalikes`: um CPF com hífen tipográfico
-    também é verificado.
+    também é verificado. Com `counts`, só conta o valor que falha e que ele
+    aceita.
     """
-    folded = fold_lookalikes(text)
-    return sum(
-        1 for m in check.pattern.finditer(folded) if not check.is_valid(_value_of(check, m)[2])
-    )
+    values = (_value_of(check, m)[2] for m in check.pattern.finditer(fold_lookalikes(text)))
+    return sum(1 for v in values if not check.is_valid(v) and (counts is None or counts(v)))
 
 
 type Match = tuple[int, int, str, bool, list[Chunk]]
@@ -1207,7 +1211,7 @@ def entities_of(
                 bbox=BBox.envelope([c.bbox for c in lines]),
                 chunk_ids=chunk_ids,
                 span=(offset, offset + end - start) if spans else None,
-                alike=not valid and check.alike is not None and check.alike(value),
+                alike=not valid and _is_alike(check, value),
             )
             found.append((start, entity))
     # Estável: na mesma posição, fica a ordem das verificações.
@@ -1380,14 +1384,11 @@ class FailsCheck:
 
     def _counts(self, value: str) -> bool:
         """Se um valor que falha conta para este sinal."""
-        return self.alike or self.check.alike is None or not self.check.alike(value)
+        return self.alike or not _is_alike(self.check, value)
 
     def __call__(self, page: Page, chunks: Sequence[Chunk]) -> int:
         """Quantas ocorrências falham; 0 em texto composto."""
-        if self.alike:
-            return failures(self.check, _machine_text(page, chunks))
-        found = _matches(self.check, _machine_chunks(page, chunks), labeled=False)
-        return sum(1 for _, _, value, valid, _ in found if not valid and self._counts(value))
+        return failures(self.check, _machine_text(page, chunks), self._counts)
 
     def failing(self, page: Page, chunks: Sequence[Chunk]) -> list[tuple[str, Chunk]]:
         """Cada valor que falha, com cada chunk em que ele está; vazio em texto composto.
