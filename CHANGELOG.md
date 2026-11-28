@@ -12,6 +12,11 @@ Antes da 1.0.0, a API pode mudar numa versão menor.
 
 ### Adicionado
 
+- `Chunk.also_read_by` e `Chunk.unconfirmed`: a linha que o leitor caro pôs no lugar da leitura
+  barata diz quais leitores tinham linhas ali e a posição de cada número dela que nenhuma dessas
+  linhas trazia. Alcança o número sem forma própria, como o código de uma tabela, que não é
+  ocorrência. A comparação é pelos dígitos do número inteiro, sem corte por tamanho.
+
 - `Entity.alike` diz, num valor `failed`, que a falha é a troca que leitores de famílias
   diferentes fazem igual, como o ponto no lugar da vírgula decimal de um valor em reais.
   `FailsCheck(check, alike=False)` faz o sinal deixar de contar essa falha: a página que só a tem
