@@ -1112,16 +1112,20 @@ def _value_of(check: Check, match: re.Match[str]) -> tuple[int, int, str]:
     return match.start(group), match.end(group), match.group(group)
 
 
-def failures(check: Check, text: str) -> int:
+def _is_alike(check: Check, value: str) -> bool:
+    """Se o valor que falha é a troca que as famílias fazem juntas (`Check.alike`)."""
+    return check.alike is not None and check.alike(value)
+
+
+def failures(check: Check, text: str, counts: Callable[[str], bool] | None = None) -> int:
     """Quantas ocorrências da forma impressa de `check` no texto falham a verificação.
 
     O texto passa antes por `fold_lookalikes`: um CPF com hífen tipográfico
-    também é verificado.
+    também é verificado. Com `counts`, só conta o valor que falha e que ele
+    aceita.
     """
-    folded = fold_lookalikes(text)
-    return sum(
-        1 for m in check.pattern.finditer(folded) if not check.is_valid(_value_of(check, m)[2])
-    )
+    values = (_value_of(check, m)[2] for m in check.pattern.finditer(fold_lookalikes(text)))
+    return sum(1 for v in values if not check.is_valid(v) and (counts is None or counts(v)))
 
 
 type Match = tuple[int, int, str, bool, list[Chunk]]
@@ -1207,6 +1211,7 @@ def entities_of(
                 bbox=BBox.envelope([c.bbox for c in lines]),
                 chunk_ids=chunk_ids,
                 span=(offset, offset + end - start) if spans else None,
+                alike=not valid and _is_alike(check, value),
             )
             found.append((start, entity))
     # Estável: na mesma posição, fica a ordem das verificações.
@@ -1363,15 +1368,27 @@ class FailsCheck:
     conhecido.
     """
 
-    def __init__(self, check: Check) -> None:
-        """Fixa a verificação; o nome do sinal é o do campo."""
+    def __init__(self, check: Check, *, alike: bool = True) -> None:
+        """Fixa a verificação; o nome do sinal é o do campo.
+
+        Com `alike=False`, o sinal não conta o valor que falha pela troca que
+        leitores de famílias diferentes fazem igual (`Check.alike`), como o
+        ponto no lugar da vírgula decimal. Outro leitor tende a ler a mesma
+        troca, e a página que só tem essa falha deixa de ser encaminhada. O
+        valor segue `failed` em `Result.entities`, com `Entity.alike`.
+        """
         self.check = check
         self.name = f"{check.name} que falha a verificação"
         self.field = check.name
+        self.alike = alike
+
+    def _counts(self, value: str) -> bool:
+        """Se um valor que falha conta para este sinal."""
+        return self.alike or not _is_alike(self.check, value)
 
     def __call__(self, page: Page, chunks: Sequence[Chunk]) -> int:
         """Quantas ocorrências falham; 0 em texto composto."""
-        return failures(self.check, _machine_text(page, chunks))
+        return failures(self.check, _machine_text(page, chunks), self._counts)
 
     def failing(self, page: Page, chunks: Sequence[Chunk]) -> list[tuple[str, Chunk]]:
         """Cada valor que falha, com cada chunk em que ele está; vazio em texto composto.
@@ -1386,7 +1403,7 @@ class FailsCheck:
             for _, _, value, valid, lines in _matches(
                 self.check, _machine_chunks(page, chunks), labeled=False
             )
-            if not valid
+            if not valid and self._counts(value)
             for chunk in lines
         ]
 
