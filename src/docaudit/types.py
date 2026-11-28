@@ -746,8 +746,9 @@ class Entity(_Frozen):
         description=(
             "Os outros leitores que leram este mesmo valor no mesmo lugar: a linha barata que "
             "o leitor caro substituiu, a camada de OCR, a releitura de `confirm=`, a linha "
-            "recusada do leitor caro. Compara a `key`. Vazio: só o leitor da linha leu o valor "
-            "ali. Dois leitores da mesma família erram juntos, e a concordância deles vale menos."
+            "recusada do leitor caro. Compara a `key`; no valor em reais, os dígitos do número "
+            "inteiro, como em `Chunk.unconfirmed`. Vazio: só o leitor da linha leu o valor ali. "
+            "Dois leitores da mesma família erram juntos, e a concordância deles vale menos."
         ),
     )
 
@@ -1489,8 +1490,7 @@ class Result(_Frozen):
         found.extend(
             Evidence(
                 kind="other_reading",
-                agrees=entity.is_in(other.reading.text)
-                or other.reading.source in entity.also_read_by,
+                agrees=other.reading.source in entity.also_read_by,
                 source=other.reading.source,
                 page=other.reading.page,
                 chunk_ids=(other.line,),

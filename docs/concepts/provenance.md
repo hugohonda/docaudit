@@ -170,8 +170,10 @@ foi lida dos pixels de uma cópia, e segue como leitura de um motor.
 
 **Quem mais leu o valor.** `Entity.also_read_by` traz os outros leitores que
 leram o mesmo valor no mesmo lugar, pela chave. O valor em reais é comparado
-só pelos dígitos: o símbolo da moeda não é o valor, e o `R$` que um leitor lê
-`RS` não muda o número. Entram a linha barata que o
+pelos dígitos do número inteiro, linha a linha, como em `Chunk.unconfirmed`.
+O símbolo da moeda não é o valor, e o `R$` que um leitor lê `RS` não muda o
+número. O pedaço de um número maior não é outra leitura do valor: o `50` de um
+protocolo não confirma `R$ 50`. Entram a linha barata que o
 leitor caro substituiu, mesmo quando saiu com o mesmo texto, a camada de OCR, a
 releitura de `confirm=` e a linha recusada do leitor caro. Cada um deles
 aparece em `evidence` como `other_reading` que concorda. Vazio quer dizer que
