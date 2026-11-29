@@ -159,8 +159,9 @@ O que muda para quem guarda as linhas de uma leitura e relê o mesmo documento:
   `Result.records()`, que já a trata.
 - O carimbo ou a linha do raster que ficava atrás de uma linha diagonal da camada, como a marca
   d'água de uma cópia, passa a ser lido.
-- Duas tarjas verticais vizinhas na margem podem trocar a largura da caixa entre si, com o mesmo
-  texto, e um sinal solto deixa de entrar numa delas.
+- Na camada de texto, o carimbo de folha impresso de lado junto de duas tarjas verticais da
+  margem sai no fim da tarja vizinha dele, e não da outra. O texto e a caixa dessas duas linhas
+  mudam.
 - `Chunk.furniture` marca menos linhas. A página juntada duas vezes saía inteira como elemento
   fixo, corpo inclusive, e o corpo dela volta a ser corpo. Quem separa o elemento fixo vê esse
   texto de novo.
@@ -169,6 +170,8 @@ O que muda para quem guarda as linhas de uma leitura e relê o mesmo documento:
 - Alguns valores saem `well_formed` em vez de `confirmed`: a data com dia da semana, o CNPJ com
   letra e o valor por extenso sem número entre parênteses. Uma contagem de estados por página
   muda com eles.
+- Numa digitalização com camada de OCR, o valor que falha na tarja ou na folha desenhada à vista
+  sai com `printed="text_layer"`. Uma contagem de `printed` por página muda com ele.
 - Com `strong=` ou `confirm=`, a política `evidence` encaminha mais páginas, pelo sinal
   `UnreadLines`.
 - Os `output_version` de `ppocr` e de `text_layer` sobem, e um cache gravado antes é relido.
