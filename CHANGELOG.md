@@ -148,11 +148,11 @@ Antes da 1.0.0, a API pode mudar numa versão menor.
 
 ### Ao subir da 0.1.0.dev2
 
-O que muda para quem guarda as linhas de uma leitura e relê o mesmo documento:
+Para quem guarda as linhas de uma leitura e relê o mesmo documento.
 
-- O `id` de uma linha sai do documento, da página, da caixa, do leitor e do texto, e essa receita
-  não muda. A linha lida igual tem o mesmo `id`. Ele muda só onde a leitura muda, nos casos
-  abaixo.
+O `id` de uma linha sai do documento, da página, da caixa, do leitor e do texto, e essa receita
+não muda: a linha lida igual tem o mesmo `id`. O texto, a caixa e o `id` mudam em três casos:
+
 - A página digitalizada de cabeça para baixo é lida em pé: o texto dela é outro, com mais linhas.
   A linha sai com `turn=180` e a `bbox` segue no sistema da imagem. Quem ordena ou agrupa as
   linhas pela caixa lê essa página de baixo para cima: use `Chunk.as_read()`, ou
@@ -160,18 +160,19 @@ O que muda para quem guarda as linhas de uma leitura e relê o mesmo documento:
 - O carimbo ou a linha do raster que ficava atrás de uma linha diagonal da camada, como a marca
   d'água de uma cópia, passa a ser lido.
 - Na camada de texto, o carimbo de folha impresso de lado junto de duas tarjas verticais da
-  margem sai no fim da tarja vizinha dele, e não da outra. O texto e a caixa dessas duas linhas
-  mudam.
+  margem sai no fim da tarja vizinha dele, e não da outra.
+
+O que muda sem mexer na linha:
+
 - `Chunk.furniture` marca menos linhas. A página juntada duas vezes saía inteira como elemento
   fixo, corpo inclusive, e o corpo dela volta a ser corpo. Quem separa o elemento fixo vê esse
   texto de novo.
 - `Folha.in_sequence` passa a `False` em duas sequências de folha empatadas. O número lido é o
   mesmo.
 - Alguns valores saem `well_formed` em vez de `confirmed`: a data com dia da semana, o CNPJ com
-  letra e o valor por extenso sem número entre parênteses. Uma contagem de estados por página
-  muda com eles.
-- Numa digitalização com camada de OCR, o valor que falha na tarja ou na folha desenhada à vista
-  sai com `printed="text_layer"`. Uma contagem de `printed` por página muda com ele.
+  letra e o valor por extenso sem número entre parênteses. Numa digitalização com camada de OCR,
+  o valor que falha na tarja ou na folha desenhada à vista sai com `printed="text_layer"`. Uma
+  contagem de estados ou de `printed` por página muda com eles.
 - Com `strong=` ou `confirm=`, a política `evidence` encaminha mais páginas, pelo sinal
   `UnreadLines`.
 - Os `output_version` de `ppocr` e de `text_layer` sobem, e um cache gravado antes é relido.
