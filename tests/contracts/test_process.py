@@ -3415,6 +3415,41 @@ def test_a_piece_of_a_longer_number_does_not_confirm_a_short_one():
     assert [block.text[a:b] for a, b in block.unconfirmed or ()] == ["529.982.247-25", "50"]
 
 
+def test_a_short_amount_inside_a_longer_number_has_one_reading_in_the_entity_and_in_the_line():
+    """A ocorrência e a linha dizem o mesmo: o `50` do protocolo não é outra leitura de `R$ 50`.
+
+    Vale também para o valor colado a outro número pela barra: é um número só,
+    e não o valor.
+    """
+    cheap = _Boxes(
+        [
+            ("CPF 529.982.247-26", (0.1, 0.10, 0.9, 0.12)),
+            ("protocolo 2020.0000150,00", (0.1, 0.30, 0.9, 0.32)),
+            ("guia 7,00/2020 total R$ 9,00", (0.1, 0.40, 0.9, 0.42)),
+        ]
+    )
+    strong = FakeVLM(text="CPF 529.982.247-25 custas R$ 50,00 taxa R$ 7,00 total R$ 9,00")
+
+    result = process(make_scanned_pdf(), policy="evidence", cheap=[cheap], strong=strong)
+
+    (block,) = result.chunks
+    amounts = [e for e in result.entities if e.kind == "valor em reais"]
+    assert [(e.value, e.also_read_by) for e in amounts] == [
+        ("R$ 50,00", ()),
+        ("R$ 7,00", ()),
+        ("R$ 9,00", ("boxes",)),
+    ]
+    assert [block.text[a:b] for a, b in block.unconfirmed or ()] == [
+        "529.982.247-25",
+        "50,00",
+        "7,00",
+    ]
+    assert result.review()[0] == ("one_reading",)
+    for alone in amounts[:2]:
+        agreeing = [f for f in result.evidence(alone) if f.kind == "other_reading" and f.agrees]
+        assert agreeing == []
+
+
 def test_a_costly_line_where_no_cheap_line_was_has_every_number_unconfirmed():
     """Sem linha barata no lugar, ninguém mais leu ali, e a linha diz isso."""
     cheap = _Boxes([("CPF 529.982.247-26", (0.1, 0.10, 0.9, 0.12))])

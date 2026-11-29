@@ -170,8 +170,10 @@ foi lida dos pixels de uma cópia, e segue como leitura de um motor.
 
 **Quem mais leu o valor.** `Entity.also_read_by` traz os outros leitores que
 leram o mesmo valor no mesmo lugar, pela chave. O valor em reais é comparado
-só pelos dígitos: o símbolo da moeda não é o valor, e o `R$` que um leitor lê
-`RS` não muda o número. Entram a linha barata que o
+pelos dígitos do número inteiro, linha a linha, como em `Chunk.unconfirmed`.
+O símbolo da moeda não é o valor, e o `R$` que um leitor lê `RS` não muda o
+número. O pedaço de um número maior não é outra leitura do valor: o `50` de um
+protocolo não confirma `R$ 50`. Entram a linha barata que o
 leitor caro substituiu, mesmo quando saiu com o mesmo texto, a camada de OCR, a
 releitura de `confirm=` e a linha recusada do leitor caro. Cada um deles
 aparece em `evidence` como `other_reading` que concorda. Vazio quer dizer que
@@ -183,6 +185,14 @@ cara de leitura na página que não consegue ler. `Result.review()` lista com
 `one_reading` a página em que o leitor caro trouxe um valor assim sem que
 outro leitor o lesse. O valor com dígito verificador que confere não entra: a
 regra o prova.
+
+A ocorrência e a linha usam a mesma regra para o valor em reais, e não os
+mesmos leitores. `Chunk.unconfirmed` compara só com as linhas baratas que
+saíram do lugar. `Entity.also_read_by` conta também a camada de OCR e a
+releitura de `confirm=`: um valor pode ter outro leitor na ocorrência e o
+número dele seguir em `unconfirmed` na linha. Nos outros campos, como a data,
+a comparação é pela chave no texto junto de cada leitor, e o pedaço de um
+número maior ainda conta.
 
 Três limites. O leitor que devolve a página como um bloco só tem no lugar dele
 todas as linhas baratas da página, e ali o mesmo lugar é a página inteira. Dois

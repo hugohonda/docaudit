@@ -442,7 +442,7 @@
     },
     "also_read_by": {
      "default": [],
-     "description": "Os outros leitores que leram este mesmo valor no mesmo lugar: a linha barata que o leitor caro substituiu, a camada de OCR, a releitura de `confirm=`, a linha recusada do leitor caro. Compara a `key`. Vazio: só o leitor da linha leu o valor ali. Dois leitores da mesma família erram juntos, e a concordância deles vale menos.",
+     "description": "Os outros leitores que leram este mesmo valor no mesmo lugar: a linha barata que o leitor caro substituiu, a camada de OCR, a releitura de `confirm=`, a linha recusada do leitor caro. Compara a `key`; no valor em reais, os dígitos do número inteiro, como em `Chunk.unconfirmed`. Vazio: só o leitor da linha leu o valor ali. Dois leitores da mesma família erram juntos, e a concordância deles vale menos.",
      "items": {
       "type": "string"
      },

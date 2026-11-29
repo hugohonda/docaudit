@@ -95,7 +95,7 @@ from docaudit.types import (
 )
 
 if TYPE_CHECKING:
-    from collections.abc import Container, Mapping, Sequence
+    from collections.abc import Container, Iterable, Mapping, Sequence
 
     import pypdfium2 as pdfium
 
@@ -638,6 +638,15 @@ _NUMBER = re.compile(r"[0-9](?:[0-9.,/\-]*[0-9])?")
 """Um número como está impresso: os dígitos com os separadores entre eles, sem espaço."""
 
 
+def _numbers(texts: Iterable[str]) -> set[str]:
+    """Os números dos textos, cada um inteiro e só com os dígitos.
+
+    É a regra de quando dois leitores leram o mesmo número: o pedaço de um
+    número maior não é o número curto.
+    """
+    return {_digits(m.group()) for text in texts for m in _NUMBER.finditer(text)}
+
+
 def _compared(line: Chunk, left: Sequence[_Left]) -> Chunk:
     """A linha do leitor caro com o que as linhas baratas que saíram do lugar dela dizem.
 
@@ -649,7 +658,7 @@ def _compared(line: Chunk, left: Sequence[_Left]) -> Chunk:
     número da linha tem outra leitura.
     """
     others = [x for x in left if x.source != line.source]
-    read = {_digits(m.group()) for x in others for m in _NUMBER.finditer(x.text)}
+    read = _numbers(x.text for x in others)
     return line.model_copy(
         update={
             "also_read_by": tuple(dict.fromkeys(x.source for x in others)),
@@ -1260,16 +1269,19 @@ def _also_read(
     """A entidade com os outros leitores que leram o mesmo valor no lugar das linhas dela.
 
     As outras leituras do lugar são as linhas baratas que o leitor caro
-    substituiu e as leituras ao lado da linha (`Result.others`). O texto de
-    cada leitor é junto, na ordem em que foi lido: o valor quebrado em duas
-    linhas baratas conta. Um leitor que devolve a página como um bloco só
-    tem no lugar dele todas as linhas baratas da página, e ali o mesmo lugar
-    é a página inteira.
+    substituiu e as leituras ao lado da linha (`Result.others`). Um leitor
+    que devolve a página como um bloco só tem no lugar dele todas as linhas
+    baratas da página, e ali o mesmo lugar é a página inteira.
 
-    O valor é comparado pela `key`. No campo de `bare`, o valor em reais, só
-    pelos dígitos: o símbolo da moeda não é o valor, e o `R$` que um leitor
-    lê `RS` deixaria duas leituras do mesmo número sem casar. Nos outros
-    campos a letra é do valor, como no CNPJ com letra.
+    O valor é comparado pela `key`, no texto junto de cada leitor, na ordem
+    em que foi lido: o valor quebrado em duas linhas baratas conta. Ali a
+    letra é do valor, como no CNPJ com letra.
+
+    No campo de `bare`, o valor em reais, a regra é a do número da linha
+    (`_numbers`): os dígitos do número inteiro, linha a linha. O símbolo da
+    moeda não é o valor, e o `R$` que um leitor lê `RS` deixaria duas
+    leituras do mesmo número sem casar. E o valor curto não tem dígito que o
+    prove: o `50` dentro de um protocolo não é outra leitura de `R$ 50`.
     """
     own = {lines[i].source for i in entity.chunk_ids if i in lines}
     # A linha que saiu com outro texto está nas duas fontes: uma vez só.
@@ -1279,12 +1291,11 @@ def _also_read(
         for source, text in (*displaced.get(line, ()), *others):
             if source not in own:
                 read.setdefault(source, {})[text] = None
-    digits = _digits(entity.value) if entity.kind == bare else ""
-
-    def same(text: str) -> bool:
-        return digits in _digits(text) if digits else entity.is_in(text)
-
-    also = tuple(reader for reader, texts in read.items() if same(" ".join(texts)))
+    if entity.kind == bare:
+        digits = _digits(entity.value)
+        also = tuple(reader for reader, texts in read.items() if digits in _numbers(texts))
+    else:
+        also = tuple(reader for reader, texts in read.items() if entity.is_in(" ".join(texts)))
     return entity.model_copy(update={"also_read_by": also}) if also else entity
 
 
