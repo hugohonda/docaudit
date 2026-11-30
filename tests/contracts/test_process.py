@@ -3485,3 +3485,20 @@ def test_a_value_of_a_page_only_the_cheap_reader_read_is_not_a_reason(scanned_do
 
     assert [c.source for c in result.chunks] == ["cheap"]
     assert result.review() == {}
+
+
+def test_the_stamp_in_sight_wins_over_any_pixel_read_of_it_not_only_on_a_searchable_scan():
+    """Na folha digitalizada com a tarja em texto à vista, sem camada de OCR, o leitor de pixels
+    que lê a página inteira lê a tarja também: a da camada é texto exato e entra no lugar."""
+    strip = _strip(_OWN, "AbCd1234")
+    doc = make_scanned_pdf(stamped=strip)
+    reader = _OverLayer(
+        {strip[0]: "Este documento e copla do orlginal", strip[1]: "Para confenr 9000705-1O"}
+    )
+    result = process(doc, policy="all_cheap", cheap=[reader])
+    page = result.pages[0]
+    assert page.substrate.value != "searchable_scan"
+    assert page.stamp is not None
+    assert page.stamp.code == "AbCd1234"
+    assert [c.text for c in result.chunks if c.source == "text_layer"] == list(strip)
+    assert not [c for c in result.chunks if c.source == "pixels" and "confenr" in c.text]

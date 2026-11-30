@@ -8,6 +8,14 @@ Antes da 1.0.0, a API pode mudar numa versão menor.
 <!-- --8<-- [start:versoes] -->
 ## [Não lançado]
 
+### Corrigido
+
+- A tarja à vista na camada de texto entra no lugar da leitura dos pixels em qualquer página lida por
+  pixels, e não só na digitalização com camada de OCR. Na folha digitalizada com a tarja em texto à
+  vista, o leitor que lê a página inteira, como o leitor caro na escalada, lia a tarja também; duas
+  tarjas sobrepostas viravam uma linha misturada, e a página ficava sem `Page.stamp` e sem o número do
+  processo.
+
 ## [0.1.0.dev4] - 2026-11-27
 
 ### Adicionado

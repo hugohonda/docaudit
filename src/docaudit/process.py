@@ -1612,12 +1612,16 @@ def _with_visible_stamps(
 
     Numa digitalização com camada de OCR, `trust_layer="visible"` não lê a
     camada, e a camada inteira fica de fora: também a tarja que o tribunal
-    desenha com tinta por cima da imagem, texto exato. A linha à vista
-    (`drawn_lines_of`) que entra numa tarja de `formats`, ou que é inteira
-    uma folha de `folha_checks`, entra no lugar das linhas dos pixels no
-    mesmo lugar, como em `_with_layer`. O resto da página segue dos pixels.
+    desenha com tinta por cima da imagem, texto exato. Vale também para
+    qualquer página cuja leitura veio de pixels, como a folha digitalizada com
+    a tarja em texto à vista lida inteira pelo leitor caro: os pixels leem a
+    tarja também, e duas tarjas sobrepostas viram uma linha misturada. A linha
+    à vista (`drawn_lines_of`) que entra numa tarja de `formats`, ou que é
+    inteira uma folha de `folha_checks`, entra no lugar das linhas dos pixels
+    no mesmo lugar, como em `_with_layer`. O resto da página segue dos pixels.
     """
-    if trust_layer != "visible" or page.substrate is not Substrate.SEARCHABLE_SCAN:
+    pixels = any(c.source != TextLayerReader.name for c in lines)
+    if trust_layer != "visible" or not (page.substrate is Substrate.SEARCHABLE_SCAN or pixels):
         return list(lines), []
     # Na ordem do texto do pdfium, em que a tarja casa: a de desenho a parte.
     drawn = [d for d in _pdf.drawn_lines_of(run.handle, page.index) if d.visible]
