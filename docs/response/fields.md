@@ -48,7 +48,7 @@ margem de cada página de uma peça.
 
 | campo | o que traz |
 |---|---|
-| `format` | o nome do `StampFormat` que casou: `e-saj` por padrão |
+| `format` | o nome do `StampFormat` que casou: `e-saj` ou `e-saj-conferencia-antes` por padrão |
 | `code` | o código de conferência, que identifica a peça juntada. Muda onde começa outra peça |
 | `process` | o número do processo que a tarja cita, como impresso |
 | `signer` | quem assinou, como impresso |
@@ -57,7 +57,9 @@ margem de cada página de uma peça.
 | `bbox`, `chunk_ids` | a caixa e as linhas da tarja |
 
 Fora `code`, o campo que o formato não imprime sai `null`. Na página copiada
-de outro processo, vale a última tarja desenhada. A tarja cujo número de
+de outro processo, vale a última tarja desenhada. Uma tarja só conta com as
+suas linhas vizinhas no desenho da página: duas tarjas na mesma margem não se
+misturam. A tarja cujo número de
 processo falha o dígito do CNJ não conta como tarja. Um formato sem número CNJ
 desliga essa conferência com `process_check=None`.
 

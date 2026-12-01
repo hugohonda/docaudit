@@ -63,7 +63,8 @@ precisa conhecer antes de confiar num resultado.
 - **Tipo de cada [peça](glossary.md#peca).** `Result.pieces()` agrupa as páginas seguidas com a
   mesma [tarja](glossary.md#tarja). A tarja é achada na camada de texto, nos formatos de
   `stamps=`. Por padrão, só a do e-SAJ
-  ([Tarja e folha de outro sistema](recipes/stamps.md)). Dizer se a peça é
+  ([Tarja e folha de outro sistema](recipes/stamps.md)). Na digitalização sem camada de
+  texto, a tarja está só nos pixels, e `Page.stamp` fica `None`. Dizer se a peça é
   petição, decisão ou certidão fica com quem lê.
 - **Exportação além de JSON e Markdown simples.** Não há DocTags, HTML de
   documento nem formato de layout.
@@ -177,6 +178,11 @@ precisa conhecer antes de confiar num resultado.
   elemento fixo. Um carimbo que só uma página tem, dentro do cabeçalho,
   deixa o resto do cabeçalho dessa página sem marca. O cabeçalho e o rodapé
   de um formulário pré-impresso contam como elementos fixos.
+- **A folha depende do elemento fixo.** `Page.folha` procura o carimbo nas
+  linhas marcadas como [elemento fixo](glossary.md#elemento-fixo), e a marca
+  depende das outras páginas. Numa execução de uma página só, a folha fica
+  `None`. Sem carimbo na camada de texto, vale o carimbo lido nos pixels, e
+  então a folha depende do leitor que leu a página.
 - **`Folha.in_sequence` também só vê o que a execução leu.** A sequência é
   a diferença entre a folha e o índice da página que mais páginas têm. Ela
   não sabe qual trecho é o auto. Com `pages=` só sobre uma cópia juntada com
