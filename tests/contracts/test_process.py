@@ -1496,6 +1496,51 @@ def test_the_stamp_drawn_last_wins_even_when_its_lines_are_drawn_out_of_order():
     assert stamp.code == "ZzZz9999"
 
 
+def test_the_stamp_of_the_case_wins_even_when_only_the_origin_matches_in_reading_order():
+    """A tarja do processo, partida por uma linha do corpo na ordem de leitura, casa no desenho
+    e, desenhada por último, vence a da origem, que casava inteira na ordem de leitura."""
+    (page,) = load_pages(make_scanned_pdf(["x"]))
+    origin = _strip("9166825-29.2024.8.26.0100", "ZzZz9999", signer="BELTRANO")
+    own_sign, own_conf = _strip(_OWN, "EfGh5678")
+    margin, beside = BBox(x0=0.95, y0=0.1, x1=0.97, y1=0.9), BBox(x0=0.92, y0=0.1, x1=0.94, y1=0.9)
+    body = BBox(x0=0.1, y0=0.1, x1=0.5, y1=0.12)
+    lines = [
+        Chunk.make(page, beside, "text_layer", origin[0], reading_order=0),
+        Chunk.make(page, beside, "text_layer", origin[1], reading_order=1),
+        Chunk.make(page, margin, "text_layer", own_conf, reading_order=2),
+        Chunk.make(page, body, "text_layer", "Excelentissimo", reading_order=3),
+        Chunk.make(page, margin, "text_layer", own_sign, reading_order=4),
+    ]
+    drawn = {lines[0].id: 0, lines[1].id: 1, lines[3].id: 2, lines[2].id: 3, lines[4].id: 4}
+    (stamp,) = stamps_of({0: lines}, drawn=lambda _: drawn).values()
+    assert (stamp.code, stamp.process) == ("EfGh5678", _OWN)
+
+
+def test_two_stamps_in_one_margin_do_not_mix_the_signature_of_one_with_the_check_of_the_other():
+    """Na ordem de leitura, a assinatura do processo fica ao lado da conferência da origem; no
+    desenho, cada tarja tem as suas duas linhas juntas, e a mistura não vale."""
+    (page,) = load_pages(make_scanned_pdf(["x"]))
+    origin_sign, origin_conf = _strip("9166825-29.2024.8.26.0100", "ZzZz9999", signer="BELTRANO")
+    own_sign, own_conf = _strip(_OWN, "EfGh5678")
+    box = BBox(x0=0.95, y0=0.1, x1=0.97, y1=0.9)
+    lines = [
+        Chunk.make(page, box, "text_layer", text, reading_order=i)
+        for i, text in enumerate([own_conf, own_sign, origin_conf, origin_sign])
+    ]
+    drawn = {lines[2].id: 0, lines[3].id: 1, lines[0].id: 2, lines[1].id: 3}
+    (stamp,) = stamps_of({0: lines}, drawn=lambda _: drawn).values()
+    assert (stamp.code, stamp.process) == ("EfGh5678", _OWN)
+
+
+def test_a_signature_line_closed_by_the_sheet_stamp_still_makes_a_stamp():
+    """O carimbo de folha no fim da linha da assinatura não desfaz a tarja."""
+    sign, conf = _strip(_OWN, "AbCd1234")
+    doc = make_pdf(_stamped("Peca", sign.rstrip(" .") + " . fls. 8", conf))
+    (page,) = process(doc, policy="all_cheap", cheap=["text_layer"]).pages
+    assert page.stamp is not None
+    assert (page.stamp.format, page.stamp.code) == ("e-saj", "AbCd1234")
+
+
 def test_a_stamp_with_a_date_that_does_not_exist_is_not_a_stamp():
     line = _strip(_OWN, "AbCd1234")[0].replace("23/05/2020", "31/02/2020")
     doc = make_pdf(_stamped("Peticao", line, _strip(_OWN, "AbCd1234")[1]))

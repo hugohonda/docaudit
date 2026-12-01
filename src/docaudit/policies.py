@@ -1596,6 +1596,8 @@ _ESAJ_SIGNED = (
     r"assinado\s+digitalmente\s+por\s+(?P<signer>[^,]{3,200}?)\s*,\s*"
     r"(?:protocolado|liberado\s+nos\s+autos)\s+em\s+(?P<date>\d{2}/\d{2}/\d{4})\s+[àa]s\s+"
     r"(?P<time>\d{2}:\d{2})(?:\s*,\s*sob\s+o\s+n[úu]mero\s+(?P<protocol>[0-9A-Za-z]+))?"
+    # O carimbo de folha pode fechar a linha da assinatura.
+    r"(?:\s*\.?\s*fls?\.?\s*\d+)?"
 )
 _ESAJ_CONFERENCE = (
     r"Para\s+conferir\s+o\s+original,\s*acesse\s+o\s+site\s+\S+?,?\s+"

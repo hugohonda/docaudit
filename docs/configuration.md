@@ -43,7 +43,7 @@ docaudit.process(
 | `layout` | `Layout` | `None` | o [detector de layout](glossary.md#detector-de-layout) que põe as linhas de todos os leitores na ordem dos blocos da página |
 | `trust_layer` | `TrustLayer`: `"visible"` ou `"always"` | `"visible"` | o que fazer com a [camada de OCR](glossary.md#camada-de-ocr) de uma página `searchable_scan`; ver abaixo |
 | `entities` | sequência de `Check` | as da política e `DEFAULT_ENTITIES` | as verificações cujos valores saem em `Result.entities`; ver [Entidades padrão](entities.md) |
-| `stamps` | sequência de `StampFormat` ou de nomes | `DEFAULT_STAMPS`, o e-SAJ | os formatos de [tarja](glossary.md#tarja) procurados na camada de texto, para `Page.stamp`. `[]` não procura nenhum |
+| `stamps` | sequência de `StampFormat` ou de nomes | `DEFAULT_STAMPS`, o e-SAJ nas duas ordens | os formatos de [tarja](glossary.md#tarja) procurados na camada de texto, para `Page.stamp`. `[]` não procura nenhum |
 | `folhas` | sequência de `Check` ou de nomes | `FOLHA`, `fls. N` | as formas de folha procuradas nas linhas de elemento fixo, para `Page.folha`. `[]` não procura nenhuma |
 | `gazettes` | sequência de `GazetteFormat` ou de nomes | `DEFAULT_GAZETTES`, os três conhecidos | os formatos de cabeçalho de diário oficial procurados na camada de texto, para `Page.gazette`. `[]` não procura nenhum |
 | `spans` | `bool` | `False` | põe em cada `Entity.span` o começo e o fim do valor no texto das linhas dele |
@@ -70,8 +70,8 @@ lock do PDF, como o Tesseract. Com que leitor isso vale a pena está em
 `gazettes=` aceita os nomes de `GAZETTE_FORMATS`: `dje-sp`, `municipal-ano-edicao`
 e `municipal-ano-numero`.
 
-`stamps=` aceita os nomes de `STAMP_FORMATS`: `e-saj`, `pje`, `projudi-pr`,
-`projudi-go` e `eproc`. `folhas=` aceita os nomes de `FOLHA_FORMATS`: `folha`
+`stamps=` aceita os nomes de `STAMP_FORMATS`: `e-saj`, `e-saj-conferencia-antes`,
+`pje`, `projudi-pr`, `projudi-go` e `eproc`. `folhas=` aceita os nomes de `FOLHA_FORMATS`: `folha`
 e `pagina-projudi`. Uma forma de folha própria traz o número no grupo
 `number`. Como declarar a tarja de outro sistema está na receita
 [Tarja e folha de outro sistema](recipes/stamps.md).

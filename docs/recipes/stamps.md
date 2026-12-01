@@ -4,8 +4,8 @@ A tarja é a faixa que o sistema eletrônico do tribunal imprime na margem de
 cada página, com o código do documento e a assinatura. A folha é o número
 carimbado na página dos autos, que não coincide com o índice da página.
 
-Por padrão, `Page.stamp` procura a tarja do e-SAJ, e `Page.folha` o carimbo
-`fls. N`. Os outros sistemas imprimem outra coisa, e cada um entra pelo nome
+Por padrão, `Page.stamp` procura a tarja do e-SAJ nas suas duas ordens, e
+`Page.folha` o carimbo `fls. N`. Os outros sistemas imprimem outra coisa, e cada um entra pelo nome
 do formato:
 
 ```python
@@ -13,7 +13,7 @@ from docaudit import process
 
 result = process(
     "autos.pdf",
-    stamps=["e-saj", "pje", "projudi-pr", "projudi-go", "eproc"],
+    stamps=["e-saj", "e-saj-conferencia-antes", "pje", "projudi-pr", "projudi-go", "eproc"],
     folhas=["folha", "pagina-projudi"],
 )
 for page in result.pages:
@@ -25,12 +25,17 @@ for piece in result.pieces():
 | nome | sistema | o que vira `code` |
 |---|---|---|
 | `e-saj` | e-SAJ, de São Paulo e de outros tribunais | o código de conferência |
+| `e-saj-conferencia-antes` | e-SAJ, com a conferência antes da assinatura | o código de conferência |
 | `pje` | PJe | o número do documento |
 | `projudi-pr` | Projudi do TJPR | o identificador da validação |
 | `projudi-go` | Projudi do TJGO | o código de localização |
 | `eproc` | eproc | o evento e o anexo |
 
-Fora o `e-saj`, os formatos são pontos de partida: confira-os nos seus autos
+O sistema desenha a linha da conferência do e-SAJ antes da linha da
+assinatura, e a página relida por pixels pode trazê-las nessa ordem. Por isso
+a tarja do e-SAJ tem duas formas, e quem lista os formatos pede as duas.
+
+Fora as duas do e-SAJ, os formatos são pontos de partida: confira-os nos seus autos
 antes de confiar neles. `pagina-projudi` lê a página do processo no pé do
 Projudi. No eproc, a `Página` do rodapé é a do anexo, e ela não é folha.
 
