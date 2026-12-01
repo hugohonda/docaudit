@@ -3820,3 +3820,25 @@ def test_a_stamp_whose_two_parts_come_in_one_line_is_a_stamp():
     both = [Chunk.make(page, box, "text_layer", f"{origin} {own}", reading_order=0)]
     (stamp,) = stamps_of({0: both}, _ESAJ_FORMATS).values()
     assert (stamp.code, stamp.process, stamp.signer) == ("EfGh5678", _OWN, "FULANO DE TAL")
+
+
+def test_the_stamp_of_a_scan_read_by_its_layer_survives_the_costly_reader():
+    """Com `trust_layer="always"`, a digitalização é lida pela camada. O leitor caro que relê a
+    página inteira troca as linhas dela, e a tarja da camada fica, com as suas linhas."""
+    strip = _strip(_OWN, "AbCd1234")
+    doc = make_scanned_pdf(["CPF 111.444.777-85", *strip])
+    costly = _OverLayer({strip[0]: "Este documento e copla", strip[1]: "Para confenr 9000705-1O"})
+    result = process(
+        doc,
+        policy="evidence",
+        cheap=["text_layer"],
+        strong=costly,
+        trust_layer="always",
+        stamps=_ESAJ,
+    )
+    (page,) = result.pages
+    assert result.decisions[0].tier is Tier.STRONG
+    assert page.stamp is not None
+    assert (page.stamp.code, page.stamp.process) == ("AbCd1234", _OWN)
+    assert set(page.stamp.chunk_ids) <= _ids(result)
+    assert not [c for c in result.chunks if "confenr" in c.text]
