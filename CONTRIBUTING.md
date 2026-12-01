@@ -46,6 +46,28 @@ entre clones, aponte `DOCAUDIT_TEST_CACHE` para um diretório seu:
 export DOCAUDIT_TEST_CACHE=~/.cache/docaudit-tests
 ```
 
+## Medir uma mudança
+
+Uma mudança em leitura de PDF, em leitor ou em tarja, folha e diário se decide
+com as mesmas páginas lidas antes e depois. `bench/measure.py` mede o pacote do
+interpretador que o chama, e `bench/compare.py` compara duas medidas:
+
+```bash
+git worktree add ../antes main && (cd ../antes && uv sync --locked)
+../antes/.venv/bin/python bench/measure.py pdfs/ -o antes.json --stamps e-saj
+uv run python bench/measure.py pdfs/ -o depois.json --stamps e-saj
+uv run python bench/compare.py antes.json depois.json --strict
+```
+
+A comparação conta, por substrato, as páginas em que a tarja, a folha e o
+diário ficaram iguais, apareceram, sumiram ou trocaram. Soma também as
+entidades por campo e estado, as leituras da camada, as renderizações e os
+segundos por etapa. Os contadores decidem. O relógio varia com a carga da
+máquina.
+
+A saída traz o nome de cada arquivo medido e não entra no repositório. No PR
+vão só os números agregados.
+
 ## Um leitor novo
 
 Ver [Escrever um leitor](https://hugohonda.github.io/docaudit/writing-a-reader/). Um leitor novo herda

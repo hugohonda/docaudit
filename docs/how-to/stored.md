@@ -14,7 +14,7 @@ do fornecedor que leu.
 
 Um leitor que envolve o seu guarda cada página inteira que ele lê. Os outros
 atributos são os do leitor envolvido: o nome, a versão e o gasto. O exemplo
-supõe um leitor que conta o gasto em `usage`, como o `AzureRead`; para um
+supõe um leitor que conta o gasto em `usage`, como o `vlm`; para um
 leitor sem `usage`, tire a propriedade.
 
 ```python

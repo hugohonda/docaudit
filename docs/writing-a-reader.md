@@ -214,6 +214,69 @@ class SkipSmallRasters:
         return self.inner.read(view)
 ```
 
+## Um leitor de serviço externo
+
+O leitor de um serviço de leitura na rede é uma classe sua, com o mesmo
+contrato. A biblioteca não traz o cliente de nenhum fornecedor. Quatro coisas
+mudam em relação ao leitor local:
+
+- **`external = True`.** A página sai da máquina, e `process()` recusa o
+  leitor sem `allow_external=True`. Leia [Segurança dos dados](security.md)
+  antes de mandar um documento com dados pessoais.
+- **`usage`.** O leitor que conta o que gasta cumpre também `Metered`:
+  `usage` acumula `calls`, `tokens_in`, `tokens_out` e, quando o leitor
+  conhece o preço, `usd`. `process()` mede a diferença entre o início e o fim
+  da execução e a soma em `Result.spent`. A leitura servida pelo
+  [cache](glossary.md#cache) não chama o leitor e não conta.
+- **A falha tem tamanho.** O pedido recusado por carga se repete dentro do
+  leitor. Esgotadas as tentativas, a página falha com `RuntimeError` e fica
+  com a leitura barata. O serviço que não responde levanta `ConnectionError`,
+  e a chave recusada, `PermissionError`: as duas interrompem o documento.
+- **O paralelismo é de `process()`.** Na etapa cara, `workers` manda várias
+  páginas ao leitor externo ao mesmo tempo. O leitor precisa aceitar chamadas
+  de várias threads.
+
+```python
+import threading
+from collections.abc import Mapping, Sequence
+
+from docaudit import BBox, Chunk, PageView
+
+
+class HostedOCR:
+    name = "hosted-ocr"
+    external = True
+
+    def __init__(self, client, model: str, price_per_page: float | None = None) -> None:
+        self.client, self.model, self.price = client, model, price_per_page
+        self.output_version = f"1:{model}"
+        self._calls = 0
+        self._lock = threading.Lock()
+
+    @property
+    def usage(self) -> Mapping[str, float]:
+        spent = {"calls": float(self._calls)}
+        if self.price is not None:
+            spent["usd"] = self._calls * self.price
+        return spent
+
+    def read(self, view: PageView) -> Sequence[Chunk]:
+        # O cliente repete o pedido recusado por carga e traduz o que sobra:
+        # RuntimeError para esta página, ConnectionError para o serviço fora.
+        lines = self.client.read(view.image(grayscale=False), model=self.model)
+        with self._lock:
+            self._calls += 1
+        return [
+            Chunk.make(view.page, BBox(x0=x0, y0=y0, x1=x1, y1=y1), self.name, text, reading_order=i)
+            for i, (text, (x0, y0, x1, y1)) in enumerate(lines)
+        ]
+```
+
+Com `reread="region"`, o leitor recebe só o recorte das linhas que falharam,
+e um serviço que cobra por imagem cobra cada recorte. Para não pagar a mesma
+página em outra máquina, guarde as linhas e sirva-as com `StoredRead`: ver
+[Reler uma leitura guardada](how-to/stored.md).
+
 ## A suíte de contrato
 
 `tests/support/contracts.py` traz `ReaderContract`, que todo leitor do pacote

@@ -144,8 +144,8 @@ result = process(
 print(result.spent.usd, result.spent.tokens_in, result.spent.tokens_out)
 ```
 
-Outro provedor externo é o Azure AI Document Intelligence, que devolve as linhas com a
-caixa de cada uma: ver [Ler com o Azure como última etapa](azure.md).
+Um serviço de leitura que não fala esse protocolo entra como um leitor seu: ver
+[Um leitor de serviço externo](../writing-a-reader.md#um-leitor-de-servico-externo).
 
 ### Só a página que a leitura barata não leu
 
