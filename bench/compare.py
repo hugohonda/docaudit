@@ -119,11 +119,11 @@ def compare(before: dict[str, Any], after: dict[str, Any]) -> dict[str, Any]:
 
 
 def _pair(title: str, before: dict[str, Any], after: dict[str, Any]) -> list[str]:
-    rows = [f"\n{title:<34}{'antes':>12}{'depois':>12}"]
+    rows = [f"\n{title:<50}{'antes':>12}{'depois':>12}"]
     for key in sorted(set(before) | set(after)):
         was, now = before.get(key, 0), after.get(key, 0)
         mark = "" if was == now else "  *"
-        rows.append(f"  {key:<32}{was:>12}{now:>12}{mark}")
+        rows.append(f"  {key:<48}{was:>12}{now:>12}{mark}")
     return rows
 
 

@@ -124,30 +124,34 @@ def _peak_rss_mb() -> float:
     return round(peak / (1024 * 1024 if sys.platform == "darwin" else 1024), 1)
 
 
-def measure(paths: list[Path], options: dict[str, Any]) -> dict[str, Any]:
-    """A medida de cada PDF de `paths`, com a versão do pacote e as opções usadas.
+def measure(paths: dict[str, Path], options: dict[str, Any]) -> dict[str, Any]:
+    """A medida de cada PDF de `paths`, pelo nome dele, com a versão do pacote e as opções usadas.
 
     O documento que `process()` recusa fica na saída com o erro, e a medida segue.
     """
     documents: list[dict[str, Any]] = []
-    for path in paths:
+    for name, path in paths.items():
         try:
             measured = measure_document(path, options)
         except (docaudit.DocumentError, RuntimeError, ValueError) as exc:
             measured = {"pages": [], "error": f"{type(exc).__name__}: {exc}"}
-        documents.append({"name": path.name, **measured})
+        documents.append({"name": name, **measured})
     return {
         "docaudit": docaudit.__version__,
-        "options": {k: v for k, v in options.items() if k != "cache"},
+        "options": options,
         "documents": documents,
         "peak_rss_mb": _peak_rss_mb(),
     }
 
 
-def _pdfs(sources: list[Path]) -> list[Path]:
-    found: list[Path] = []
+def _pdfs(sources: list[Path]) -> dict[str, Path]:
+    """Os PDFs pedidos, cada um pelo caminho dentro da pasta dada, que casa as duas medidas."""
+    found: dict[str, Path] = {}
     for source in sources:
-        found.extend(sorted(source.rglob("*.pdf")) if source.is_dir() else [source])
+        if source.is_dir():
+            found.update({str(p.relative_to(source)): p for p in sorted(source.rglob("*.pdf"))})
+        else:
+            found[source.name] = source
     return found
 
 

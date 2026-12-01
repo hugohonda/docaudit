@@ -13,7 +13,7 @@ def _measured(tmp_path: Path, *lines: str, name: str = "doc.pdf") -> dict:
     )
     path = tmp_path / name
     path.write_bytes(make_pdf(ops))
-    return measure([path], {"policy": "all_cheap", "cheap": ["text_layer"]})
+    return measure({path.name: path}, {"policy": "all_cheap", "cheap": ["text_layer"]})
 
 
 def test_a_measure_counts_what_each_page_carries_and_how_often_it_was_read(tmp_path):
@@ -29,7 +29,7 @@ def test_a_measure_counts_what_each_page_carries_and_how_often_it_was_read(tmp_p
 def test_a_document_that_is_refused_stays_in_the_measure_with_its_error(tmp_path):
     path = tmp_path / "broken.pdf"
     path.write_bytes(b"not a pdf")
-    measured = measure([path], {"policy": "all_cheap", "cheap": ["text_layer"]})
+    measured = measure({path.name: path}, {"policy": "all_cheap", "cheap": ["text_layer"]})
     assert measured["documents"][0]["pages"] == []
     assert "error" in measured["documents"][0]
 
