@@ -235,7 +235,7 @@ bloco.
 
 A [peça](../glossary.md#peca): páginas seguidas com a mesma tarja. Sai de
 `result.pieces()`, a partir de `Page.stamp`. As páginas seguidas sem tarja
-formam uma peça sem código. A biblioteca não diz se a peça é petição, decisão
+formam uma peça sem código: sem `stamps=`, o documento inteiro é uma peça só. A biblioteca não diz se a peça é petição, decisão
 ou certidão.
 
 | campo | o que traz |

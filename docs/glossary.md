@@ -218,7 +218,8 @@ O carimbo que traz o número da [folha](#folha).
 ### Tarja { #tarja }
 
 A faixa que o sistema eletrônico do tribunal imprime na margem, com código e
-assinatura. Tipo `Stamp`, em `Page.stamp`.
+assinatura. Tipo `Stamp`, em `Page.stamp`, quando `stamps=` pede o formato do
+sistema.
 
 ### Carimbo { #carimbo }
 
