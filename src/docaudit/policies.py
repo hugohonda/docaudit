@@ -48,9 +48,7 @@ __all__ = [
     "DATE_WEEKDAY",
     "DEFAULT_CHECKS",
     "DEFAULT_ENTITIES",
-    "DEFAULT_GAZETTES",
     "DEFAULT_SIGNALS",
-    "DEFAULT_STAMPS",
     "DJE_SP_GAZETTE",
     "EPROC_STAMP",
     "ESAJ_STAMP",
@@ -1691,9 +1689,6 @@ STAMP_FORMATS: dict[str, StampFormat] = {
 }
 """Os formatos que `process(stamps=)` aceita pelo nome."""
 
-DEFAULT_STAMPS: tuple[StampFormat, ...] = (ESAJ_STAMP, ESAJ_STAMP_CONFERENCE_FIRST)
-"""Os formatos de tarja procurados por omissão: o e-SAJ, de São Paulo e de outros tribunais."""
-
 
 @dataclass(frozen=True)
 class GazetteFormat:
@@ -1772,9 +1767,6 @@ GAZETTE_FORMATS: dict[str, GazetteFormat] = {
     f.name: f for f in (DJE_SP_GAZETTE, MUNICIPAL_EDITION_GAZETTE, MUNICIPAL_NUMBER_GAZETTE)
 }
 """Os formatos que `process(gazettes=)` aceita pelo nome."""
-
-DEFAULT_GAZETTES: tuple[GazetteFormat, ...] = tuple(GAZETTE_FORMATS.values())
-"""Os formatos de cabeçalho de diário procurados por omissão: todos os conhecidos."""
 
 PROJUDI_PAGE = Check(
     "pagina-projudi",

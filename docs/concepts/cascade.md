@@ -53,7 +53,7 @@ leitura já paga. Ela serve a quatro coisas:
 - **Tarja e folha.** A [tarja](../glossary.md#tarja) e o carimbo de folha que o tribunal desenha à
   vista por cima da digitalização são texto exato. Entram da mesma forma,
   no lugar das linhas dos pixels. Valem só os formatos de `stamps=` e
-  `folhas=`: por padrão, a tarja do e-SAJ, nas duas ordens das suas linhas, e `fls. N`
+  `folhas=`: por padrão, nenhuma tarja e a folha `fls. N`
   ([Tarja e folha de outro sistema](../recipes/stamps.md)).
 - **Valor em reais.** Um valor em reais não tem dígito verificador. Quando
   a linha da camada no mesmo lugar lê outro número, ela vai para

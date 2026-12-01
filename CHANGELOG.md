@@ -18,6 +18,14 @@ Antes da 1.0.0, a API pode mudar numa versão menor.
 - `RegionView.from_page` leva uma caixa da página ao recorte, como o leitor o vê: o inverso de
   `to_page`.
 
+### Alterado
+
+- `process()` sem `stamps=` não procura tarja, e sem `gazettes=` não procura cabeçalho de diário.
+  A tarja e o diário são de um sistema ou de um órgão, e a biblioteca não adivinha qual. Saem
+  `DEFAULT_STAMPS` e `DEFAULT_GAZETTES`, e `stamps_of` e `gazettes_of` passam a exigir os formatos.
+  `STAMP_FORMATS` e `GAZETTE_FORMATS` seguem com todos os formatos pelo nome. A folha `fls. N` e as
+  entidades padrão não mudam.
+
 ### Removido
 
 - `AzureRead` perde `on_result` e `lines_of`. Guardar o `analyzeResult` amarrava a leitura
@@ -44,6 +52,12 @@ Antes da 1.0.0, a API pode mudar numa versão menor.
   digitalização sem leitura, com a página só com a tarja.
 
 ### Ao subir da 0.1.0.dev4
+
+Para quem lê a tarja ou o diário sem pedir o formato:
+
+- A tarja do e-SAJ: `process(..., stamps=["e-saj", "e-saj-conferencia-antes"])`.
+- O cabeçalho de diário: `process(..., gazettes=["dje-sp", "municipal-ano-edicao",
+  "municipal-ano-numero"])`, ou só os que os seus documentos trazem.
 
 Para quem guarda a leitura do Azure com `on_result`:
 

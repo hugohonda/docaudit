@@ -245,9 +245,6 @@ folha é um `Check` com o número no grupo `number`. `process(stamps=)` e
       heading_level: 3
       show_attribute_values: false
 
-::: docaudit.policies.DEFAULT_STAMPS
-    options:
-      heading_level: 3
       show_attribute_values: false
 
 ## Formatos de cabeçalho de diário
@@ -280,9 +277,6 @@ aceita o objeto ou o nome dele.
       heading_level: 3
       show_attribute_values: false
 
-::: docaudit.policies.DEFAULT_GAZETTES
-    options:
-      heading_level: 3
       show_attribute_values: false
 
 ::: docaudit.policies.date_in_words

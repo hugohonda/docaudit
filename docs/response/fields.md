@@ -48,7 +48,7 @@ margem de cada página de uma peça.
 
 | campo | o que traz |
 |---|---|
-| `format` | o nome do `StampFormat` que casou: `e-saj` ou `e-saj-conferencia-antes` por padrão |
+| `format` | o nome do `StampFormat` que casou, como `e-saj` |
 | `code` | o código de conferência, que identifica a peça juntada. Muda onde começa outra peça |
 | `process` | o número do processo que a tarja cita, como impresso |
 | `signer` | quem assinou, como impresso |
