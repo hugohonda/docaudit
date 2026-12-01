@@ -39,12 +39,12 @@ def _pages(measured: dict[str, Any]) -> _Pages:
 
 
 def _value(field: str, page: dict[str, Any]) -> Any:
-    """O que identifica o valor do campo na página: o código da tarja, o número da folha."""
+    """O que identifica o valor do campo: o código e o processo da tarja, o número da folha."""
     found = page.get(field)
     if found is None:
         return None
     if field == "stamp":
-        return found["code"]
+        return f"{found['code']} ({found['process']})"
     if field == "folha":
         return found["value"]
     return found

@@ -174,12 +174,10 @@ def _options(args: argparse.Namespace) -> dict[str, Any]:
         value = getattr(args, key)
         if value is not None:
             options[key] = _names(value)
-    for key in ("strong", "confirm", "dpi"):
+    for key in ("strong", "confirm", "dpi", "reread"):
         value = getattr(args, key)
         if value is not None:
             options[key] = value
-    if args.reread is not None:
-        options["reread"] = args.reread
     if args.workers != 1:
         options["workers"] = args.workers
     return options

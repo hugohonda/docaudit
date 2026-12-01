@@ -61,7 +61,7 @@ def test_two_measures_of_the_same_pages_say_what_was_lost_gained_and_changed(tmp
     assert report["fields"]["folha"]["born_digital"] == {"trocou": 1}
     assert report["fields"]["gazette"]["born_digital"] == {"ganhou": 1}
     assert [c["outcome"] for c in report["changed"]] == ["perdeu", "trocou", "ganhou"]
-    assert "stamp perdeu: AbCd1234 -> None" in render(report)
+    assert "stamp perdeu: AbCd1234 (None) -> None" in render(report)
 
 
 def test_an_option_that_is_refused_stops_the_measure(tmp_path):
@@ -80,4 +80,14 @@ def test_a_comparison_does_not_pass_when_a_page_is_missing_or_a_document_failed(
     report = compare(before, empty)
     assert report["pages"]["only_before"] == 1
     assert report["failed"]["after"] == ["doc.pdf"]
+    assert not passes(report)
+
+
+def test_a_stamp_that_keeps_the_code_and_loses_the_process_number_has_changed(tmp_path):
+    before = _measured(tmp_path, "CPF 111.444.777-35")
+    after = _measured(tmp_path, "CPF 111.444.777-35")
+    before["documents"][0]["pages"][0]["stamp"] = {"format": "e-saj", "code": "Ab", "process": "1"}
+    after["documents"][0]["pages"][0]["stamp"] = {"format": "e-saj", "code": "Ab", "process": None}
+    report = compare(before, after)
+    assert report["fields"]["stamp"]["born_digital"] == {"trocou": 1}
     assert not passes(report)
