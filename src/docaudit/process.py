@@ -911,46 +911,51 @@ def _stamps_in(
     linha na ordem dada. Uma tarja é um casamento de cada parte, com as
     linhas de todos vizinhas no desenho (`position`): a linha do corpo
     desenhada entre duas partes desfaz a tarja, e a ordem das partes não
-    importa. Com duas tarjas na mesma margem, a montagem parte da última
-    linha desenhada, e cada linha entra numa tarja só.
+    importa, nem se duas partes caem na mesma linha. Com duas tarjas na
+    mesma margem, a montagem parte da última linha desenhada, e cada
+    casamento entra numa tarja só.
     """
     text = "\n".join(c.text for c in lines)
     place = {c.id: i for i, c in enumerate(lines)}
-    found: list[tuple[int, Stamp]] = []
+
+    def last_drawn(touched: Sequence[Chunk]) -> int:
+        return max(position[c.id] for c in touched)
+
+    found: list[tuple[int, int, Stamp]] = []
     for form in formats:
         pieces = [
             (k, match, touched_lines(lines, match.start(), match.end()))
             for k, part in enumerate(form.parts)
             for match in part.finditer(text)
         ]
-        # Da última linha desenhada para trás: a tarja do processo fecha antes da de origem.
-        pieces.sort(key=lambda p: max(position[c.id] for c in p[2]), reverse=True)
-        used: set[str] = set()
-        for k, match, touched in pieces:
-            if any(c.id in used for c in touched):
+        # Da última linha desenhada para trás, e do fim do texto para trás na mesma linha: a
+        # tarja do processo fecha antes da de origem.
+        pieces.sort(key=lambda p: (last_drawn(p[2]), p[1].start()), reverse=True)
+        used: set[int] = set()
+        for first, (k, _, touched) in enumerate(pieces):
+            if first in used:
                 continue
-            chosen, group = {k: match}, list(touched)
+            chosen, group = {k: first}, {c.id: c for c in touched}
             grew = True
             while grew and len(chosen) < len(form.parts):
                 grew = False
-                for other, other_match, other_touched in pieces:
-                    taken = {c.id for c in group} | used
-                    if other in chosen or any(c.id in taken for c in other_touched):
+                for n, (other, _, other_touched) in enumerate(pieces):
+                    if n in used or other in chosen:
                         continue
-                    if _together([*group, *other_touched], position):
-                        chosen[other] = other_match
-                        group.extend(other_touched)
-                        grew = True
+                    joined = {**group, **{c.id: c for c in other_touched}}
+                    if _together(list(joined.values()), position):
+                        chosen[other], group, grew = n, joined, True
                         break
-            if len(chosen) < len(form.parts) or not _together(group, position):
+            if len(chosen) < len(form.parts) or not _together(list(group.values()), position):
                 continue
-            group.sort(key=lambda c: place[c.id])
-            stamp = _stamp_of(form, [chosen[i] for i in sorted(chosen)], group)
+            touched_all = sorted(group.values(), key=lambda c: place[c.id])
+            matches = [pieces[chosen[part]][1] for part in sorted(chosen)]
+            stamp = _stamp_of(form, matches, touched_all)
             if stamp is not None:
-                used.update(c.id for c in group)
-                found.append((max(position[c.id] for c in group), stamp))
-    found.sort(key=lambda item: item[0])
-    return [stamp for _, stamp in found]
+                used.update(chosen.values())
+                found.append((last_drawn(touched_all), max(m.start() for m in matches), stamp))
+    found.sort(key=lambda item: item[:2])
+    return [stamp for _, _, stamp in found]
 
 
 def folhas_of(

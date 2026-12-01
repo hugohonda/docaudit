@@ -3801,3 +3801,22 @@ def test_the_gazette_does_not_depend_on_the_reader():
     assert found[0] is not None
     assert found[0].edition == "2412"
     assert found[0] == found[1]
+
+
+def test_a_stamp_whose_two_parts_come_in_one_line_is_a_stamp():
+    """A camada pode trazer a tarja inteira numa linha só, e duas tarjas na mesma linha: vale a
+    que vem por último no texto."""
+    (page,) = load_pages(make_pdf(_stamped("Copia")))
+    box = BBox(x0=0.95, y0=0.1, x1=0.99, y1=0.9)
+    origin = " ".join(_strip("9166825-29.2024.8.26.0100", "ZzZz9999", signer="BELTRANO"))
+    own = " ".join(_strip(_OWN, "EfGh5678"))
+    one = [Chunk.make(page, box, "text_layer", own, reading_order=0)]
+    (stamp,) = stamps_of({0: one}, _ESAJ_FORMATS).values()
+    assert (stamp.code, stamp.signer, stamp.chunk_ids) == (
+        "EfGh5678",
+        "FULANO DE TAL",
+        (one[0].id,),
+    )
+    both = [Chunk.make(page, box, "text_layer", f"{origin} {own}", reading_order=0)]
+    (stamp,) = stamps_of({0: both}, _ESAJ_FORMATS).values()
+    assert (stamp.code, stamp.process, stamp.signer) == ("EfGh5678", _OWN, "FULANO DE TAL")
