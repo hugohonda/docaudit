@@ -3502,3 +3502,19 @@ def test_the_stamp_in_sight_wins_over_any_pixel_read_of_it_not_only_on_a_searcha
     assert page.stamp.code == "AbCd1234"
     assert [c.text for c in result.chunks if c.source == "text_layer"] == list(strip)
     assert not [c for c in result.chunks if c.source == "pixels" and "confenr" in c.text]
+
+
+def test_the_esaj_stamp_with_the_conference_line_first_is_a_stamp():
+    """A tarja do e-SAJ também chega com a conferência antes da assinatura: na própria página,
+    e na página relida pelo leitor caro, cuja ordem de leitura põe a segunda coluna antes."""
+    sign, conf = _strip(_OWN, "AbCd1234")
+    doc = make_pdf(_stamped("Peca", conf, sign))
+    (page,) = process(doc, policy="all_cheap", cheap=["text_layer"]).pages
+    assert page.stamp is not None
+    assert (page.stamp.code, page.stamp.process, page.stamp.signer) == (
+        "AbCd1234",
+        _OWN,
+        "FULANO DE TAL",
+    )
+    assert page.stamp.at is not None
+    assert page.stamp.at.strftime("%d/%m/%Y %H:%M") == "23/05/2020 15:19"

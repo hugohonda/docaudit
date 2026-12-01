@@ -10,6 +10,10 @@ Antes da 1.0.0, a API pode mudar numa versão menor.
 
 ### Corrigido
 
+- `ESAJ_STAMP_CONFERENCE_FIRST` (`"e-saj-conferencia-antes"`, em `DEFAULT_STAMPS`): a tarja do e-SAJ com a
+  linha da conferência antes da assinatura é tarja. Chega assim na própria página e na página relida
+  por pixels, cuja ordem de leitura pode pôr a segunda coluna da tarja vertical antes da primeira; a
+  página ficava sem `Page.stamp`.
 - A tarja à vista na camada de texto entra no lugar da leitura dos pixels em qualquer página lida por
   pixels, e não só na digitalização com camada de OCR. Na folha digitalizada com a tarja em texto à
   vista, o leitor que lê a página inteira, como o leitor caro na escalada, lia a tarja também; duas

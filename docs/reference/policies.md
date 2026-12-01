@@ -215,6 +215,11 @@ folha é um `Check` com o número no grupo `number`. `process(stamps=)` e
       heading_level: 3
       show_attribute_values: false
 
+::: docaudit.policies.ESAJ_STAMP_CONFERENCE_FIRST
+    options:
+      heading_level: 3
+      show_attribute_values: false
+
 ::: docaudit.policies.PJE_STAMP
     options:
       heading_level: 3
