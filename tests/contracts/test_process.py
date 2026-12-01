@@ -17,6 +17,7 @@ from tests.support import FakeVLM, ReaderContract, make_page, make_pdf, make_sca
 from tests.support.fixtures import EMPTY_PAGE, TEXT_CENTRAL
 
 from docaudit import Budget, mark_furniture, process
+from docaudit.backends.stored import StoredRead
 from docaudit.backends.textlayer import TextLayerReader
 from docaudit.cache import ModelCallCache
 from docaudit.pdf import PageView, RegionView, drawn_lines_of, load_pages, opened, pages_of
@@ -2761,6 +2762,29 @@ def test_a_page_read_upside_down_is_reread_upright_and_the_line_keeps_the_turn(r
         assert dimensions.width_px > dimensions.height_px, "o recorte da linha continua deitado"
         expected = _read_box(0.2, 180)
         assert strong.bbox.intersection(expected) == pytest.approx(expected.area, rel=0.1)
+
+
+@pytest.mark.parametrize("turn", [90, 180, 270])
+@pytest.mark.parametrize("reread", ["region", "page"])
+def test_a_stored_reading_serves_a_turned_page_as_the_reader_did(reread, turn):
+    """As linhas do leitor caro, guardadas e servidas por `StoredRead`, voltam iguais à página."""
+    doc = make_scanned_pdf(pixels=(600, 800))
+    vlm = FakeVLM(text="CPF 529.982.247-25 Valor R$ 10,00")
+    direct = process(doc, reread=reread, policy="evidence", cheap=[_SidewaysOCR(turn)], strong=vlm)
+    kept = [c for c in direct.chunks if c.source == vlm.name]
+    stored = StoredRead(vlm.name, "1", lambda page: kept if page.index == 0 else None)
+    served = process(
+        doc, reread=reread, policy="evidence", cheap=[_SidewaysOCR(turn)], strong=stored
+    )
+    again = [c for c in served.chunks if c.source == vlm.name]
+
+    assert kept
+    assert vlm.calls == 1, "a leitura guardada não chama o leitor"
+    assert [(c.text, c.turn) for c in again] == [(c.text, c.turn) for c in kept]
+    for a, b in zip(again, kept, strict=True):
+        assert (a.bbox.x0, a.bbox.y0, a.bbox.x1, a.bbox.y1) == pytest.approx(
+            (b.bbox.x0, b.bbox.y0, b.bbox.x1, b.bbox.y1), abs=1e-6
+        )
 
 
 def test_the_time_cap_leaves_the_pages_it_reaches_with_the_cheap_read(scanned_doc):
