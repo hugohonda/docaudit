@@ -118,6 +118,13 @@ def measure_document(path: Path, options: dict[str, Any]) -> dict[str, Any]:
     return {"pages": pages, "spent": result.spent.model_dump(), "seconds": round(seconds, 3)}
 
 
+def _described(value: Any) -> Any:
+    """Uma opção como ela vai para o JSON: a instância de leitor ou de política pelo `name` dela."""
+    if isinstance(value, (list, tuple)):
+        return [_described(item) for item in value]
+    return getattr(value, "name", value)
+
+
 def _peak_rss_mb() -> float:
     peak = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss
     # O macOS conta em bytes; o Linux, em kilobytes.
@@ -139,7 +146,7 @@ def measure(paths: dict[str, Path], options: dict[str, Any]) -> dict[str, Any]:
         documents.append({"name": name, **measured})
     return {
         "docaudit": docaudit.__version__,
-        "options": options,
+        "options": {key: _described(value) for key, value in options.items()},
         "documents": documents,
         "peak_rss_mb": _peak_rss_mb(),
     }

@@ -7,6 +7,8 @@ from bench.compare import compare, passes, render
 from bench.measure import measure
 from tests.support import make_pdf
 
+from docaudit.backends.textlayer import TextLayerReader
+
 
 def _measured(tmp_path: Path, *lines: str, name: str = "doc.pdf") -> dict:
     ops = " ".join(
@@ -25,6 +27,14 @@ def test_a_measure_counts_what_each_page_carries_and_how_often_it_was_read(tmp_p
     assert page["entities"]["CPF:confirmed"] == 1
     assert page["layer_reads"] >= 1
     assert page["renders"] == 0
+    assert measured["options"] == {"policy": "all_cheap", "cheap": ["text_layer"]}
+
+
+def test_a_reader_given_as_an_instance_goes_to_the_measure_by_its_name(tmp_path):
+    path = tmp_path / "doc.pdf"
+    path.write_bytes(make_pdf("BT /F1 9 Tf 40 800 Td (x) Tj ET"))
+    measured = measure({path.name: path}, {"policy": "all_cheap", "cheap": [TextLayerReader()]})
+    assert measured["options"]["cheap"] == ["text_layer"]
 
 
 def test_a_document_that_is_refused_stays_in_the_measure_with_its_error(tmp_path):
