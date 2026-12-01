@@ -20,8 +20,9 @@ Antes da 1.0.0, a API pode mudar numa versão menor.
 
 ### Removido
 
-- `AzureRead` perde `on_result` e `lines_of`. Guardar o `analyzeResult` amarrava a leitura
-  guardada ao formato de um fornecedor. O leitor continua igual.
+- `AzureRead` e o módulo `docaudit.backends.azure`. O pacote não traz o cliente de nenhum
+  fornecedor: o leitor de um serviço pago é uma classe de quem chama, com o contrato `Reader`.
+  `StoredRead` continua servindo a leitura guardada de qualquer leitor.
 
 ### Corrigido
 
@@ -45,12 +46,15 @@ Antes da 1.0.0, a API pode mudar numa versão menor.
 
 ### Ao subir da 0.1.0.dev4
 
-Para quem guarda a leitura do Azure com `on_result`:
+Para quem usa o `AzureRead`:
 
-- Guarde as linhas do leitor, e não o `analyzeResult`: um leitor que envolve o `AzureRead` e
+- Leve o leitor para o seu código: uma classe com `name`, `external = True`, `output_version` e
+  `read`, como em `docs/writing-a-reader.md`, na seção "Um leitor de serviço externo". Ela entra
+  em `strong=` como instância.
+- Guarde as linhas que o leitor devolve, e não a resposta do serviço: um leitor que envolve o seu e
   grava o que ele devolve, como em `docs/how-to/stored.md`. Releia com `StoredRead`.
-- Um `analyzeResult` já guardado vira linhas no código de quem o guarda, com `Chunk.make` e a
-  caixa normalizada da linha. Depois disso, ele também é relido com `StoredRead`.
+- Uma resposta do serviço já guardada vira linhas no seu código, com `Chunk.make` e a caixa
+  normalizada da linha. Depois disso, ela também é relida com `StoredRead`.
 
 ## [0.1.0.dev4] - 2026-11-27
 
