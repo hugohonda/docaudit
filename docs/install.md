@@ -32,8 +32,8 @@ Isso instala o PP-OCR, o OCR padrão, e o motor OpenVINO, que roda o mesmo
 PP-OCR mais depressa na CPU.
 
 Para fixar uma versão, acrescente o commit ou a tag ao fim da URL, como em
-`git+https://github.com/hugohonda/docaudit@v0.1.0.dev1`. Uma tag publicada
-não muda: ver [Versões e mudanças](changelog.md).
+`git+https://github.com/hugohonda/docaudit@<tag>`. As tags estão em
+[Versões e mudanças](changelog.md), e uma tag publicada não muda.
 
 ## Extras
 

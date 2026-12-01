@@ -1,8 +1,11 @@
 name: docs
 
-# Publica a documentação no Pages, à mão. O build também roda em todo PR, no workflow `ci`.
+# Publica a documentação no Pages a cada tag de versão, e à mão. O build também roda em todo PR,
+# no workflow `ci`. Com a tag, o site acompanha o pacote que ela publica.
 on:
   workflow_dispatch:
+  push:
+    tags: ["v*"]
 
 permissions:
   contents: read
@@ -22,7 +25,8 @@ jobs:
       - uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
         with:
           version: "0.13.6"
-          enable-cache: true
+          # Sem cache: o que publica não lê um cache que outro workflow pode ter escrito.
+          enable-cache: false
       # O pacote entra junto: o mkdocstrings importa `docaudit` para gerar a referência.
       - run: uv sync --locked --no-default-groups --group docs
       - run: uv run mkdocs build --strict
