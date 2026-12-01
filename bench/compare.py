@@ -5,12 +5,20 @@
 """Compara duas medidas de `bench/measure.py` das mesmas páginas: a de antes e a de depois.
 
 Para a tarja, a folha e o diário, conta por substrato as páginas em que o
-valor ficou igual, apareceu, sumiu ou trocou. Soma as entidades por campo e
-estado, as leituras da camada, as renderizações e os segundos por etapa.
+valor ficou igual, apareceu, sumiu ou trocou. Conta também as páginas que
+perderam linhas e as que perderam um valor conferido pelo dígito. Soma as
+entidades por campo e estado, as leituras da camada, as renderizações e os
+segundos por etapa.
+
+A perda de linhas só é julgada na página que ficou na mesma etapa, barata ou
+cara: a página que passou a escalar, ou deixou de escalar, é lida por outro
+leitor, e sai contada à parte.
 
 Com `--strict`, sai com 1 quando alguma página perdeu ou trocou a tarja, a
-folha ou o diário, quando uma página medida antes falta depois, ou quando
-um documento falhou numa das medidas.
+folha ou o diário, perdeu linhas ou perdeu um valor conferido, quando uma
+página medida antes falta depois, ou quando um documento falhou numa das
+medidas. Uma perda de linhas esperada, como a cópia da tarja que sai para a
+linha da camada, aparece na lista e pede leitura de quem mede.
 """
 
 from __future__ import annotations
@@ -60,6 +68,29 @@ def _outcome(before: Any, after: Any) -> str | None:
     return "perdeu" if after is None else "trocou"
 
 
+def _confirmed(page: dict[str, Any]) -> dict[str, int]:
+    """Quantos valores de cada campo a página traz conferidos pelo dígito."""
+    return {
+        key.removesuffix(":confirmed"): count
+        for key, count in page["entities"].items()
+        if key.endswith(":confirmed")
+    }
+
+
+def _lost(old: dict[str, Any], new: dict[str, Any]) -> list[tuple[str, Any, Any]]:
+    """O que a página perdeu além da tarja, da folha e do diário: linhas e valores conferidos."""
+    lost: list[tuple[str, Any, Any]] = []
+    if old["tier"] == new["tier"] and new["lines"] < old["lines"]:
+        lost.append(("lines", old["lines"], new["lines"]))
+    was, now = _confirmed(old), _confirmed(new)
+    lost.extend(
+        (f"{kind}:confirmed", count, now.get(kind, 0))
+        for kind, count in sorted(was.items())
+        if now.get(kind, 0) < count
+    )
+    return lost
+
+
 def _totals(pages: _Pages, keys: set[tuple[str, int]]) -> dict[str, Any]:
     entities: Counter[str] = Counter()
     seconds: Counter[str] = Counter()
@@ -82,8 +113,27 @@ def compare(before: dict[str, Any], after: dict[str, Any]) -> dict[str, Any]:
     both = set(old) & set(new)
     fields: dict[str, dict[str, Counter[str]]] = {f: {} for f in _FIELDS}
     changed: list[dict[str, Any]] = []
+    lines: dict[str, Counter[str]] = {}
     for key in sorted(both):
         substrate = new[key]["substrate"]
+        counts = lines.setdefault(substrate, Counter())
+        if old[key]["tier"] != new[key]["tier"]:
+            counts["mudou de etapa"] += 1
+        else:
+            delta = new[key]["lines"] - old[key]["lines"]
+            counts["igual" if delta == 0 else "mais linhas" if delta > 0 else "menos linhas"] += 1
+        changed.extend(
+            {
+                "document": key[0],
+                "page": key[1],
+                "substrate": substrate,
+                "field": field,
+                "outcome": "perdeu",
+                "before": was,
+                "after": now,
+            }
+            for field, was, now in _lost(old[key], new[key])
+        )
         for field in _FIELDS:
             was, now = _value(field, old[key]), _value(field, new[key])
             outcome = _outcome(was, now)
@@ -117,6 +167,7 @@ def compare(before: dict[str, Any], after: dict[str, Any]) -> dict[str, Any]:
             field: {substrate: dict(counts) for substrate, counts in sorted(by.items())}
             for field, by in fields.items()
         },
+        "lines": {substrate: dict(counts) for substrate, counts in sorted(lines.items())},
         "changed": changed,
         "before": {**_totals(old, both), "peak_rss_mb": before.get("peak_rss_mb")},
         "after": {**_totals(new, both), "peak_rss_mb": after.get("peak_rss_mb")},
@@ -124,7 +175,11 @@ def compare(before: dict[str, Any], after: dict[str, Any]) -> dict[str, Any]:
 
 
 def passes(report: dict[str, Any]) -> bool:
-    """Se nada sumiu nem trocou, nenhuma página de antes falta e nenhum documento falhou."""
+    """Se nada sumiu nem trocou, nenhuma página de antes falta e nenhum documento falhou.
+
+    Conta como perda a tarja, a folha e o diário, as linhas da página que
+    ficou na mesma etapa e o valor conferido pelo dígito.
+    """
     lost = [c for c in report["changed"] if c["outcome"] != "ganhou"]
     failed = report["failed"]["before"] or report["failed"]["after"]
     return not lost and not failed and report["pages"]["only_before"] == 0
@@ -154,6 +209,10 @@ def render(report: dict[str, Any], limit: int = 40) -> str:
         out.append(f"\n{field:<34}" + "".join(f"{o:>9}" for o in _OUTCOMES))
         for substrate, counts in by_substrate.items():
             out.append(f"  {substrate:<32}" + "".join(f"{counts.get(o, 0):>9}" for o in _OUTCOMES))
+    kinds = ("igual", "mais linhas", "menos linhas", "mudou de etapa")
+    out.append(f"\n{'linhas':<34}" + "".join(f"{k:>16}" for k in kinds))
+    for substrate, counts in report["lines"].items():
+        out.append(f"  {substrate:<32}" + "".join(f"{counts.get(k, 0):>16}" for k in kinds))
     before, after = report["before"], report["after"]
     out += _pair("entidades", before["entities"], after["entities"])
     out += _pair("segundos por etapa", before["seconds"], after["seconds"])

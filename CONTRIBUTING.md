@@ -60,10 +60,16 @@ uv run python bench/compare.py antes.json depois.json --strict
 ```
 
 A comparação conta, por substrato, as páginas em que a tarja, a folha e o
-diário ficaram iguais, apareceram, sumiram ou trocaram. Soma também as
-entidades por campo e estado, as leituras da camada, as renderizações e os
-segundos por etapa. Os contadores decidem. O relógio varia com a carga da
-máquina.
+diário ficaram iguais, apareceram, sumiram ou trocaram, as que perderam linhas
+e as que perderam um valor conferido pelo dígito. Soma também as entidades por
+campo e estado, as leituras da camada, as renderizações e os segundos por
+etapa. Os contadores decidem. O relógio varia com a carga da máquina.
+
+Uma amostra ao acaso de autos sai quase toda nato-digital, e um defeito que só
+aparece na digitalização passa sem ser visto. `--per-substrate N --seed S`
+sorteia até N páginas de cada substrato. Meça com as opções de quem usa a
+biblioteca: `--options arquivo.py` lê o dicionário `OPTIONS` de um arquivo
+seu, com os leitores como instância.
 
 A saída traz o nome de cada arquivo medido e não entra no repositório. No PR
 vão só os números agregados.
