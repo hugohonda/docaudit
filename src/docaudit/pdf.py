@@ -270,6 +270,26 @@ class RegionView(PageView):
             y1=min(self.box.y0 + bbox.y1 * height, 1.0),
         )
 
+    def from_page(self, bbox: BBox) -> BBox:
+        """Uma caixa da página inteira, levada ao recorte como o leitor o vê.
+
+        É o inverso de `to_page`.
+        A parte da caixa que fica fora do recorte é cortada na borda dele.
+        """
+        assert self.box is not None
+        width = max(self.box.x1 - self.box.x0, 1e-9)
+        height = max(self.box.y1 - self.box.y0, 1e-9)
+
+        def inside(value: float) -> float:
+            return min(max(value, 0.0), 1.0)
+
+        return BBox(
+            x0=inside((bbox.x0 - self.box.x0) / width),
+            y0=inside((bbox.y0 - self.box.y0) / height),
+            x1=inside((bbox.x1 - self.box.x0) / width),
+            y1=inside((bbox.y1 - self.box.y0) / height),
+        ).unturned((360 - self.turn) % 360)
+
 
 def doc_id_for(document: Path | str | bytes) -> str:
     """Id estável de um documento: SHA-256 dos bytes, 16 hex.
