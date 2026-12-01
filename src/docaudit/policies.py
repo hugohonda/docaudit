@@ -1592,16 +1592,18 @@ class StampFormat:
 
 
 _CNJ_PRINTED = r"\d{7}-\d{2}\.\d{4}\.\d\.\d{2}\.\d{4}"
+_ESAJ_SIGNED = (
+    r"assinado\s+digitalmente\s+por\s+(?P<signer>[^,]{3,200}?)\s*,\s*"
+    r"(?:protocolado|liberado\s+nos\s+autos)\s+em\s+(?P<date>\d{2}/\d{2}/\d{4})\s+[àa]s\s+"
+    r"(?P<time>\d{2}:\d{2})(?:\s*,\s*sob\s+o\s+n[úu]mero\s+(?P<protocol>[0-9A-Za-z]+))?"
+)
+_ESAJ_CONFERENCE = (
+    r"Para\s+conferir\s+o\s+original,\s*acesse\s+o\s+site\s+\S+?,?\s+"
+    rf"informe\s+o\s+processo\s+(?P<process>{_CNJ_PRINTED})\s+e\s+c[óo]digo\s+"
+    r"(?P<code>[0-9A-Za-z]{6,12})\b"
+)
 ESAJ_STAMP = StampFormat(
-    "e-saj",
-    re.compile(
-        r"(?i)assinado\s+digitalmente\s+por\s+(?P<signer>[^,]{3,200}?)\s*,\s*"
-        r"(?:protocolado|liberado\s+nos\s+autos)\s+em\s+(?P<date>\d{2}/\d{2}/\d{4})\s+[àa]s\s+"
-        r"(?P<time>\d{2}:\d{2})(?:\s*,\s*sob\s+o\s+n[úu]mero\s+(?P<protocol>[0-9A-Za-z]+))?"
-        r"\s*\.?\s*Para\s+conferir\s+o\s+original,\s*acesse\s+o\s+site\s+\S+?,?\s+"
-        rf"informe\s+o\s+processo\s+(?P<process>{_CNJ_PRINTED})\s+e\s+c[óo]digo\s+"
-        r"(?P<code>[0-9A-Za-z]{6,12})\b"
-    ),
+    "e-saj", re.compile(r"(?i)" + _ESAJ_SIGNED + r"\s*\.?\s*" + _ESAJ_CONFERENCE)
 )
 """A tarja do e-SAJ inteira, nas suas duas formas: a peça protocolada e o ato liberado nos autos.
 
@@ -1612,6 +1614,17 @@ dois signatários não tem o ponto antes de `Para conferir`.
 Ponto de partida, como `PJE_STAMP`: confira nos seus documentos.
 """
 
+
+ESAJ_STAMP_CONFERENCE_FIRST = StampFormat(
+    "e-saj-conferencia-antes",
+    re.compile(
+        r"(?i)"
+        + _ESAJ_CONFERENCE
+        + r"\.?\s*(?:Este\s+documento\s+[ée]\s+c[óo]pia\s+do\s+original,?\s*)?"
+        + _ESAJ_SIGNED
+    ),
+)
+"""A tarja do e-SAJ com a conferência antes da assinatura, também na página relida por pixels."""
 
 PJE_STAMP = StampFormat(
     "pje",
@@ -1664,11 +1677,19 @@ Ponto de partida, como `PJE_STAMP`.
 """
 
 STAMP_FORMATS: dict[str, StampFormat] = {
-    f.name: f for f in (ESAJ_STAMP, PJE_STAMP, PROJUDI_PR_STAMP, PROJUDI_GO_STAMP, EPROC_STAMP)
+    f.name: f
+    for f in (
+        ESAJ_STAMP,
+        ESAJ_STAMP_CONFERENCE_FIRST,
+        PJE_STAMP,
+        PROJUDI_PR_STAMP,
+        PROJUDI_GO_STAMP,
+        EPROC_STAMP,
+    )
 }
 """Os formatos que `process(stamps=)` aceita pelo nome."""
 
-DEFAULT_STAMPS: tuple[StampFormat, ...] = (ESAJ_STAMP,)
+DEFAULT_STAMPS: tuple[StampFormat, ...] = (ESAJ_STAMP, ESAJ_STAMP_CONFERENCE_FIRST)
 """Os formatos de tarja procurados por omissão: o e-SAJ, de São Paulo e de outros tribunais."""
 
 

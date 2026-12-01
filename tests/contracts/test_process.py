@@ -3515,3 +3515,63 @@ def test_a_value_of_a_page_only_the_cheap_reader_read_is_not_a_reason(scanned_do
 
     assert [c.source for c in result.chunks] == ["cheap"]
     assert result.review() == {}
+
+
+def test_the_stamp_in_sight_wins_over_any_pixel_read_of_it_not_only_on_a_searchable_scan():
+    """Na folha digitalizada com a tarja em texto à vista, sem camada de OCR, o leitor de pixels
+    que lê a página inteira lê a tarja também: a da camada é texto exato e entra no lugar."""
+    strip = _strip(_OWN, "AbCd1234")
+    doc = make_scanned_pdf(stamped=strip)
+    reader = _OverLayer(
+        {strip[0]: "Este documento e copla do orlginal", strip[1]: "Para confenr 9000705-1O"}
+    )
+    result = process(doc, policy="all_cheap", cheap=[reader])
+    page = result.pages[0]
+    assert page.substrate.value != "searchable_scan"
+    assert page.stamp is not None
+    assert page.stamp.code == "AbCd1234"
+    assert [c.text for c in result.chunks if c.source == "text_layer"] == list(strip)
+    assert not [c for c in result.chunks if c.source == "pixels" and "confenr" in c.text]
+
+
+def test_the_esaj_stamp_with_the_conference_line_first_is_a_stamp():
+    """A tarja do e-SAJ também chega com a conferência antes da assinatura: na própria página,
+    e na página relida pelo leitor caro, cuja ordem de leitura põe a segunda coluna antes."""
+    sign, conf = _strip(_OWN, "AbCd1234")
+    doc = make_pdf(_stamped("Peca", conf, sign))
+    (page,) = process(doc, policy="all_cheap", cheap=["text_layer"]).pages
+    assert page.stamp is not None
+    assert (page.stamp.code, page.stamp.process, page.stamp.signer) == (
+        "AbCd1234",
+        _OWN,
+        "FULANO DE TAL",
+    )
+    assert page.stamp.at is not None
+    assert page.stamp.at.strftime("%d/%m/%Y %H:%M") == "23/05/2020 15:19"
+
+
+def test_a_stamp_split_by_other_layer_lines_in_reading_order_matches_in_drawing_order():
+    """Na página relida pelo leitor caro, a ordem de leitura pode pôr outras linhas da camada
+    entre as duas da tarja; desenhadas, as duas ficam juntas, e a tarja casa nessa ordem."""
+    (page,) = load_pages(make_scanned_pdf(["x"]))
+    sign, conf = _strip(_OWN, "AbCd1234")
+    box = BBox(x0=0.95, y0=0.1, x1=0.97, y1=0.9)
+    lines = [
+        Chunk.make(page, box, "text_layer", conf, reading_order=0),
+        Chunk.make(
+            page,
+            BBox(x0=0.1, y0=0.1, x1=0.5, y1=0.12),
+            "text_layer",
+            "Excelentissimo",
+            reading_order=1,
+        ),
+        Chunk.make(page, box, "text_layer", sign, reading_order=2),
+    ]
+    assert stamps_of({0: lines}) == {}, "nas duas ordens de leitura a linha do corpo separa a tarja"
+    drawn = {
+        lines[1].id: 0,
+        lines[0].id: 1,
+        lines[2].id: 2,
+    }  # o tribunal desenha a conferência antes
+    (stamp,) = stamps_of({0: lines}, drawn=lambda _: drawn).values()
+    assert (stamp.code, stamp.process) == ("AbCd1234", _OWN)

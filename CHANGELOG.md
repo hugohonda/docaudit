@@ -23,6 +23,16 @@ Antes da 1.0.0, a API pode mudar numa versão menor.
 - `AzureRead` perde `on_result` e `lines_of`. Guardar o `analyzeResult` amarrava a leitura
   guardada ao formato de um fornecedor. O leitor continua igual.
 
+### Corrigido
+
+- `ESAJ_STAMP_CONFERENCE_FIRST` (`"e-saj-conferencia-antes"`, em `DEFAULT_STAMPS`): a tarja do e-SAJ com a
+  conferência antes da assinatura é tarja. Quem passa `stamps=["e-saj"]` precisa pedir as duas.
+- `stamps_of` casa a tarja na ordem de desenho quando nenhuma casa na de leitura: na página relida pelo
+  leitor caro, outras linhas da camada caem entre as duas da tarja. A ordem de desenho de cada página
+  é lida do PDF uma vez só.
+- A tarja à vista na camada entra no lugar da leitura por pixels em qualquer página lida por pixels, e
+  não só na digitalização com camada de OCR: a página relida pelo leitor caro ficava sem `Page.stamp`.
+
 ### Ao subir da 0.1.0.dev4
 
 Para quem guarda a leitura do Azure com `on_result`:
