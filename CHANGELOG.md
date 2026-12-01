@@ -8,6 +8,21 @@ Antes da 1.0.0, a API pode mudar numa versão menor.
 <!-- --8<-- [start:versoes] -->
 ## [Não lançado]
 
+### Adicionado
+
+- `StoredRead`, de `docaudit.backends.stored`, serve as linhas já guardadas de qualquer leitor,
+  sem ler a página e sem nada sair da máquina. Quem chama diz em `lookup` onde estão as linhas de
+  cada página, nas coordenadas da página inteira, como `Result.chunks` as traz. Na página
+  relida num recorte ou girada, as linhas voltam ao recorte e ao giro da vista. Sem linhas
+  guardadas, a cascata segue para o leitor seguinte.
+- `RegionView.from_page` leva uma caixa da página ao recorte, como o leitor o vê: o inverso de
+  `to_page`.
+
+### Removido
+
+- `AzureRead` perde `on_result` e `lines_of`. Guardar o `analyzeResult` amarrava a leitura
+  guardada ao formato de um fornecedor. O leitor continua igual.
+
 ### Corrigido
 
 - `ESAJ_STAMP_CONFERENCE_FIRST` (`"e-saj-conferencia-antes"`, em `DEFAULT_STAMPS`): a tarja do e-SAJ com a
@@ -17,6 +32,15 @@ Antes da 1.0.0, a API pode mudar numa versão menor.
   é lida do PDF uma vez só.
 - A tarja à vista na camada entra no lugar da leitura por pixels em qualquer página lida por pixels, e
   não só na digitalização com camada de OCR: a página relida pelo leitor caro ficava sem `Page.stamp`.
+
+### Ao subir da 0.1.0.dev4
+
+Para quem guarda a leitura do Azure com `on_result`:
+
+- Guarde as linhas do leitor, e não o `analyzeResult`: um leitor que envolve o `AzureRead` e
+  grava o que ele devolve, como em `docs/how-to/stored.md`. Releia com `StoredRead`.
+- Um `analyzeResult` já guardado vira linhas no código de quem o guarda, com `Chunk.make` e a
+  caixa normalizada da linha. Depois disso, ele também é relido com `StoredRead`.
 
 ## [0.1.0.dev4] - 2026-11-27
 

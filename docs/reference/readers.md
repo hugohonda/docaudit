@@ -52,6 +52,8 @@ instância. O nome vem do grupo de entry points `docaudit.backends`, e
 
 ::: docaudit.backends.azure.AzureRead
 
+::: docaudit.backends.stored.StoredRead
+
 ::: docaudit.backends.vlm.VLM
 
 ::: docaudit.backends.vlm.DEFAULT_URL
