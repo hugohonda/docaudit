@@ -853,12 +853,6 @@ type DrawOrder = Callable[[int], Mapping[str, int]]
 """Para o índice de uma página, a posição de desenho de cada linha da camada, pelo `Chunk.id`."""
 
 
-def _drawn_key(drawn: DrawOrder | None, index: int) -> Callable[[Chunk], tuple[int, int]]:
-    """A chave que ordena as linhas da camada pelo desenho, ou pela ordem de leitura sem ele."""
-    order: Mapping[str, int] = drawn(index) if drawn is not None else {}
-    return lambda c: (order.get(c.id, -1), c.reading_order or 0)
-
-
 def stamps_of(
     by_page: Mapping[int, Sequence[Chunk]],
     formats: Sequence[StampFormat],
@@ -872,8 +866,9 @@ def stamps_of(
     desenho; sem ela, vale a ordem de leitura das linhas. A regra é da
     página, e vale num PDF que junta peças de vários processos.
 
-    `process()` a aplica à camada de cada página antes de qualquer leitor:
-    a tarja é texto do arquivo e não depende de quem leu o corpo.
+    `process()` aplica a mesma regra à camada de cada página antes de
+    qualquer leitor: a tarja é texto do arquivo e não depende de quem leu o
+    corpo.
     """
     out: dict[int, Stamp] = {}
     for index, chunks in by_page.items():
@@ -896,9 +891,9 @@ def _page_stamps(
     return _stamps_in(layer, formats, {c.id: i for i, c in enumerate(by_draw)})
 
 
-def _together(lines: Sequence[Chunk], position: Mapping[str, int]) -> bool:
+def _together(ids: Container[str], position: Mapping[str, int]) -> bool:
     """Se as linhas são vizinhas no desenho da página: as posições delas não têm buraco."""
-    spots = sorted(position[c.id] for c in lines)
+    spots = sorted(place for line, place in position.items() if line in ids)
     return spots[-1] - spots[0] + 1 == len(spots)
 
 
@@ -916,44 +911,38 @@ def _stamps_in(
     casamento entra numa tarja só.
     """
     text = "\n".join(c.text for c in lines)
-    place = {c.id: i for i, c in enumerate(lines)}
-
-    def last_drawn(touched: Sequence[Chunk]) -> int:
-        return max(position[c.id] for c in touched)
-
     found: list[tuple[int, int, Stamp]] = []
     for form in formats:
+        # Cada casamento: a parte, o casamento e as linhas que ele toca.
         pieces = [
-            (k, match, touched_lines(lines, match.start(), match.end()))
+            (k, match, frozenset(c.id for c in touched_lines(lines, match.start(), match.end())))
             for k, part in enumerate(form.parts)
             for match in part.finditer(text)
         ]
         # Da última linha desenhada para trás, e do fim do texto para trás na mesma linha: a
         # tarja do processo fecha antes da de origem.
-        pieces.sort(key=lambda p: (last_drawn(p[2]), p[1].start()), reverse=True)
-        used: set[int] = set()
-        for first, (k, _, touched) in enumerate(pieces):
-            if first in used:
+        pieces.sort(key=lambda p: (max(position[i] for i in p[2]), p[1].start()), reverse=True)
+        free = list(pieces)
+        for first in pieces:
+            if first not in free:
                 continue
-            chosen, group = {k: first}, {c.id: c for c in touched}
-            grew = True
-            while grew and len(chosen) < len(form.parts):
-                grew = False
-                for n, (other, _, other_touched) in enumerate(pieces):
-                    if n in used or other in chosen:
-                        continue
-                    joined = {**group, **{c.id: c for c in other_touched}}
-                    if _together(list(joined.values()), position):
-                        chosen[other], group, grew = n, joined, True
-                        break
-            if len(chosen) < len(form.parts) or not _together(list(group.values()), position):
+            chosen, ids = {first[0]: first}, first[2]
+            while len(chosen) < len(form.parts):
+                fit = next(
+                    (p for p in free if p[0] not in chosen and _together(ids | p[2], position)),
+                    None,
+                )
+                if fit is None:
+                    break
+                chosen[fit[0]], ids = fit, ids | fit[2]
+            if len(chosen) < len(form.parts) or not _together(ids, position):
                 continue
-            touched_all = sorted(group.values(), key=lambda c: place[c.id])
-            matches = [pieces[chosen[part]][1] for part in sorted(chosen)]
-            stamp = _stamp_of(form, matches, touched_all)
+            matches = [chosen[part][1] for part in sorted(chosen)]
+            stamp = _stamp_of(form, matches, [c for c in lines if c.id in ids])
             if stamp is not None:
-                used.update(chosen.values())
-                found.append((last_drawn(touched_all), max(m.start() for m in matches), stamp))
+                free = [p for p in free if p not in chosen.values()]
+                last = max(position[i] for i in ids)
+                found.append((last, max(m.start() for m in matches), stamp))
     found.sort(key=lambda item: item[:2])
     return [stamp for _, _, stamp in found]
 
@@ -985,8 +974,8 @@ def folhas_of(
         ]
         layered = [f for f in found if f[2].source == TextLayerReader.name]
         if len({(n, v) for n, v, _ in layered}) > 1 and drawn is not None:
-            by_draw = _drawn_key(drawn, index)
-            layered.sort(key=lambda f: by_draw(f[2]))
+            order = drawn(index)
+            layered.sort(key=lambda f: (order.get(f[2].id, -1), f[2].reading_order or 0))
         if layered:
             number, verso, line = layered[-1]
         elif len({(n, v) for n, v, _ in found}) == 1:
@@ -1183,8 +1172,6 @@ class _Run:
         default_factory=dict[int, Sequence[_pdf.DrawnLine]]
     )
     """Por página, as linhas da camada de texto, lidas uma vez por `_layer_stage`."""
-    order: dict[int, Mapping[str, int]] = field(default_factory=dict[int, Mapping[str, int]])
-    """Por página, a posição de desenho de cada linha da camada, pelo `Chunk.id`."""
 
     def view(self, page: Page) -> PageView:
         """A vista da página, guardada se a página ainda está em curso; senão, uma nova.
@@ -1668,6 +1655,8 @@ class _Structures(NamedTuple):
     gazettes: dict[int, Gazette]
     lines: dict[int, list[Chunk]]
     """Por página, as linhas da tarja, do cabeçalho de diário e do carimbo de folha."""
+    order: dict[int, Mapping[str, int]]
+    """Por página, a posição de desenho de cada linha da camada, pelo `Chunk.id`."""
 
 
 def _layer_stage(
@@ -1680,19 +1669,23 @@ def _layer_stage(
 ) -> _Structures:
     """Lê a camada de texto de cada página, uma vez, e tira dela a tarja e o cabeçalho de diário.
 
-    A tarja, o cabeçalho de diário e o carimbo de folha que o sistema desenha
-    na página são texto do arquivo. Saem daqui, antes de qualquer leitor, e
-    nenhum leitor, escalada ou reordenação os muda.
+    A tarja e o cabeçalho de diário são texto do arquivo. Saem daqui, antes
+    de qualquer leitor, e nenhum leitor, escalada ou reordenação os muda. A
+    etapa separa também as linhas deles e a linha que é inteira um carimbo
+    de folha, para que entrem no resultado em qualquer leitura. O valor de
+    `Page.folha` não sai daqui: quem o decide é `folhas_of`, sobre os
+    elementos fixos.
 
-    Valem as linhas em que a leitura confia: numa digitalização com camada de
-    OCR sob `trust_layer="visible"`, só as desenhadas à vista; nas outras
-    páginas, todas as da camada. A página só de imagem não tem camada: nela a
-    tarja existe só nos pixels, e `Page.stamp` fica None.
+    Valem as linhas que são texto composto da página (`Page.composes`) sob
+    `trust_layer="visible"`: numa digitalização com camada de OCR, só as
+    desenhadas à vista. Com `"always"`, todas as da camada. A página só de
+    imagem não tem camada: nela a tarja existe só nos pixels, e `Page.stamp`
+    fica None.
 
     As linhas lidas ficam em `run.drawn`, e toda vista da página as recebe:
     a camada não é lida de novo.
     """
-    out = _Structures({}, {}, {})
+    out = _Structures({}, {}, {}, {})
     if not (stamp_formats or gazette_formats or folha_checks):
         return out
     for page in pages:
@@ -1701,12 +1694,12 @@ def _layer_stage(
         drawn = _pdf.drawn_lines_of(run.handle, page.index)
         run.drawn[page.index] = drawn
         layer = TextLayerReader().read(run.view(page))
-        run.order[page.index] = {c.id: d.drawn for c, d in zip(layer, drawn, strict=True)}
-        if trust_layer == "visible" and page.substrate is Substrate.SEARCHABLE_SCAN:
-            layer = [c for c in layer if c.inked]
+        order = out.order[page.index] = {c.id: d.drawn for c, d in zip(layer, drawn, strict=True)}
+        if trust_layer == "visible":
+            layer = [c for c in layer if page.composes(c)]
         if not layer:
             continue
-        stamps = _page_stamps(layer, stamp_formats, run.order[page.index])
+        stamps = _page_stamps(layer, stamp_formats, order)
         gazette = gazettes_of({page.index: layer}, gazette_formats).get(page.index)
         picked = {i for s in stamps for i in s.chunk_ids}
         if stamps:
@@ -2388,7 +2381,7 @@ def run_pipeline(
         by_page[page.index], swapped = _in_place_of_pixels(page, lines, missing, redundant)
         run.others.extend(swapped)
         run.steps[page.index].append(
-            "camada à vista: tarja ou folha lida da camada, no lugar de "
+            "camada: tarja, diário ou folha lidos da camada, no lugar de "
             f"{len(swapped)} linha(s) dos pixels"
         )
 
@@ -2410,11 +2403,11 @@ def run_pipeline(
             )
 
     # Os elementos fixos sobre o que ficou: são uma propriedade do documento
-    # inteiro, e precisa das linhas finais de todas as páginas. A tarja e a
-    # folha leem a ordem do arquivo, e por isso vêm antes da ordem do layout.
+    # inteiro, e precisa das linhas finais de todas as páginas. A folha lê a
+    # ordem do arquivo, e por isso vem antes da ordem do layout.
     by_page = mark_furniture(by_page)
     page_folhas = _in_sequence(
-        folhas_of(by_page, folha_checks, lambda index: run.order.get(index, {}))
+        folhas_of(by_page, folha_checks, lambda index: structures.order.get(index, {}))
     )
     selected = [
         p.model_copy(
