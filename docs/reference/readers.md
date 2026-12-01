@@ -50,8 +50,6 @@ instância. O nome vem do grupo de entry points `docaudit.backends`, e
     options:
       heading_level: 3
 
-::: docaudit.backends.azure.AzureRead
-
 ::: docaudit.backends.stored.StoredRead
 
 ::: docaudit.backends.vlm.VLM

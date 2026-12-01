@@ -112,7 +112,7 @@ include = ["/src/docaudit", "/tests", "/docs", "/mkdocs.yml", "/README.md", "/CH
 [tool.ruff]
 line-length = 100
 target-version = "py312"
-src = ["src", "tests"]
+src = ["src", "tests", "bench"]
 
 [tool.ruff.lint]
 select = ["E", "W", "F", "I", "UP", "B", "SIM", "RUF", "D", "N", "PT", "PTH", "ARG", "C4", "T20", "PERF", "FA", "TC"]
@@ -125,6 +125,8 @@ convention = "google"
 
 [tool.ruff.lint.per-file-ignores]
 "tests/**" = ["D", "ARG", "T20"]
+# A régua é linha de comando: o que ela imprime é a saída dela.
+"bench/**" = ["T20"]
 # Stubs de Protocol: a docstring do contrato está na classe, não em cada `...`.
 "src/docaudit/types.py" = ["D102"]
 
@@ -132,7 +134,7 @@ convention = "google"
 docstring-code-format = true
 
 [tool.pyright]
-include = ["src", "tests"]
+include = ["src", "tests", "bench"]
 pythonVersion = "3.12"
 typeCheckingMode = "strict"
 reportMissingTypeStubs = false
