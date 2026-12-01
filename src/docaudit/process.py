@@ -432,7 +432,7 @@ def _read_cascade(
 
     Um leitor que devolve texto sem ter pedido os pixels, que é o caso da
     camada de texto, deixa sem ler os rasters de `page.unread`. O leitor
-    seguinte lê o recorte de cada raster com a folga de `RASTER_MARGIN`, e
+    seguinte que devolve algo lê o recorte de cada raster com a folga de `RASTER_MARGIN`, e
     ficam as linhas cujo centro cai no raster, menos as que caem em algo já
     lido: o rodapé carimbado sobre uma digitalização já veio da camada de
     texto. A linha da camada escrita em diagonal não conta como lida
@@ -475,10 +475,14 @@ def _read_cascade(
                 extra = _from_rasters(view, filler, cache, _straight(view, chunks), rasters)
             except RuntimeError as exc:
                 failed.append(_warn_failure(filler, view.page, exc))
-                return _Cascade(chunks, hit, 0, failed, lost=True)
+                continue
+            if not extra:
+                # Como na cascata da página: o leitor que não leu nada pode ter detectado tinta.
+                unread = extra.unread or unread
+                continue
             lines = _in_place(chunks, extra, view.page.unread)
             return _Cascade(lines, hit, 1, failed, unread=extra.unread)
-        return _Cascade(chunks, hit, 0, failed, lost=bool(failed), unread=chunks.unread)
+        return _Cascade(chunks, hit, 0, failed, lost=bool(failed), unread=unread or chunks.unread)
     return _Cascade([], False, 0, failed, unread=unread)
 
 

@@ -32,6 +32,9 @@ Antes da 1.0.0, a API pode mudar numa versão menor.
   é lida do PDF uma vez só.
 - A tarja à vista na camada entra no lugar da leitura por pixels em qualquer página lida por pixels, e
   não só na digitalização com camada de OCR: a página relida pelo leitor caro ficava sem `Page.stamp`.
+- O raster que a camada de texto deixa sem ler vai a cada leitor seguinte até um devolver linhas. Antes,
+  só o primeiro tentava: um `StoredRead` sem a página, ou um leitor que falhava, deixava o corpo da
+  digitalização sem leitura, com a página só com a tarja.
 
 ### Ao subir da 0.1.0.dev4
 
