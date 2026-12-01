@@ -177,6 +177,11 @@ precisa conhecer antes de confiar num resultado.
   elemento fixo. Um carimbo que só uma página tem, dentro do cabeçalho,
   deixa o resto do cabeçalho dessa página sem marca. O cabeçalho e o rodapé
   de um formulário pré-impresso contam como elementos fixos.
+- **A folha depende do elemento fixo.** `Page.folha` procura o carimbo nas
+  linhas marcadas como [elemento fixo](glossary.md#elemento-fixo), e a marca
+  depende das outras páginas. Numa execução de uma página só, a folha fica
+  `None`. Sem carimbo na camada de texto, vale o carimbo lido nos pixels, e
+  então a folha depende do leitor que leu a página.
 - **`Folha.in_sequence` também só vê o que a execução leu.** A sequência é
   a diferença entre a folha e o índice da página que mais páginas têm. Ela
   não sabe qual trecho é o auto. Com `pages=` só sobre uma cópia juntada com

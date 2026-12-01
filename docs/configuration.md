@@ -112,6 +112,11 @@ aceitam como texto, e uma classe, que aceita parâmetros.
 | `ppocr` | `PPOCR(models="v5-latin", ...)` | `ppocr`, ou `openvino` | a página renderizada em cor, uma linha por trecho, com confiança |
 | `vlm` | `VLM(url, model, ...)` | `vlm`; o detector vem do extra `layout` | a página, ou cada região de layout dela, por um modelo de visão e linguagem |
 
+Dois leitores não têm nome registrado e entram só como instância:
+`AzureRead`, que lê pelo serviço do Azure ([Ler com o Azure como última
+etapa](how-to/azure.md)), e `StoredRead`, que serve uma leitura guardada
+([Reler uma leitura guardada](how-to/stored.md)).
+
 O nome da tabela é o que `cheap=` e `strong=` aceitam. O nome que fica em
 `Chunk.source` é o do leitor, e o do `PPOCR` traz os pesos: `ppocr-v5-latin`
 na etapa barata e `ppocr-v6-medium` na etapa cara saem distintos. Como
