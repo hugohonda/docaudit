@@ -25,6 +25,13 @@ Antes da 1.0.0, a API pode mudar numa versão menor.
 
 ### Corrigido
 
+- Com a ordem de desenho da página, `stamps_of` casa a tarja nas duas ordens: a de desenho
+  acrescenta a tarja cujas linhas a de leitura não usou, mesmo quando a de leitura achou outra. Na
+  página copiada de outro processo, a tarja da origem inteira na ordem de leitura escondia a do
+  processo, partida por uma linha do corpo.
+- Uma tarja só vale com as linhas vizinhas no desenho da página. Com duas tarjas na mesma margem,
+  a ordem de leitura juntava a assinatura de uma e a conferência da outra numa tarja só.
+- A tarja do e-SAJ cuja linha da assinatura termina com o carimbo de folha (`... . fls. 8`) casa.
 - `ESAJ_STAMP_CONFERENCE_FIRST` (`"e-saj-conferencia-antes"`, em `DEFAULT_STAMPS`): a tarja do e-SAJ com a
   conferência antes da assinatura é tarja. Quem passa `stamps=["e-saj"]` precisa pedir as duas.
 - `stamps_of` casa a tarja na ordem de desenho quando nenhuma casa na de leitura: na página relida pelo

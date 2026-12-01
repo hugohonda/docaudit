@@ -863,8 +863,9 @@ def stamps_of(
     A página copiada de outro processo traz a tarja da origem e a própria. O
     sistema carimba a página ao juntá-la, depois do que ela já trazia, e vale
     a tarja cuja última linha foi desenhada por último. `drawn` dá a ordem de
-    desenho, que o pipeline tira do PDF; sem ela, vale a ordem de leitura. A
-    tarja casa na ordem de leitura e, quando nenhuma casa nela, na de desenho.
+    desenho, que o pipeline tira do PDF; sem ela, vale a ordem de leitura. Com
+    ela, a tarja casa nas duas ordens, e só vale a tarja de linhas vizinhas no
+    desenho.
     A regra é da página, e vale num PDF que junta peças de vários processos.
     Chama-se antes de reordenar pelo layout.
     """
@@ -874,20 +875,39 @@ def stamps_of(
         if not layer:
             continue
         stamps = _stamps_in(sorted(layer, key=lambda c: c.reading_order or 0), formats)
-        if not stamps and drawn is not None:
-            # Na página relida pelo leitor caro, outras linhas da camada podem cair entre as duas da
-            # tarja na ordem de leitura; desenhadas, elas ficam juntas.
-            stamps = _stamps_in(sorted(layer, key=_drawn_key(drawn, index)), formats)
-        if len(stamps) > 1 and drawn is not None:
-            # A tarja casa na ordem do texto; a ordem de desenho escolhe entre
-            # as tarjas, pela última linha desenhada de cada uma, e não reordena
-            # as linhas: o tribunal desenha a segunda linha da tarja antes da
-            # primeira.
+        if drawn is not None:
             order = drawn(index)
+            by_draw = sorted(layer, key=_drawn_key(drawn, index))
+            # Uma tarja vale só com as linhas juntas no desenho: duas tarjas na mesma margem
+            # casam a assinatura de uma com a conferência da outra na ordem de leitura.
+            stamps = [s for s in stamps if _drawn_together(s, order, by_draw)]
+            # Na página relida pelo leitor caro, outras linhas da camada podem cair entre as duas da
+            # tarja na ordem de leitura; desenhadas, elas ficam juntas. A ordem de desenho só
+            # acrescenta a tarja de linhas que a de leitura não usou.
+            used = {c for s in stamps for c in s.chunk_ids}
+            stamps += [
+                s
+                for s in _stamps_in(by_draw, formats)
+                if used.isdisjoint(s.chunk_ids) and _drawn_together(s, order, by_draw)
+            ]
+            # A ordem de desenho escolhe entre as tarjas, pela última linha desenhada de
+            # cada uma: o sistema carimba a página ao juntá-la, depois do que ela já trazia.
             stamps.sort(key=lambda s: max(order.get(c, -1) for c in s.chunk_ids))
         if stamps:
             out[index] = stamps[-1]
     return out
+
+
+def _drawn_together(stamp: Stamp, order: Mapping[str, int], by_draw: Sequence[Chunk]) -> bool:
+    """Se as linhas da tarja são vizinhas na ordem de desenho da camada.
+
+    A linha sem posição de desenho não decide: a tarja que a tem passa.
+    """
+    if any(c not in order for c in stamp.chunk_ids):
+        return True
+    position = {c.id: i for i, c in enumerate(by_draw)}
+    spots = sorted(position[c] for c in stamp.chunk_ids)
+    return spots[-1] - spots[0] + 1 == len(spots)
 
 
 def _stamps_in(lines: Sequence[Chunk], formats: Sequence[StampFormat]) -> list[Stamp]:
