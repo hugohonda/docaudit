@@ -1600,18 +1600,23 @@ def _with_layer(
     return _in_place_of_pixels(page, lines, layer, redundant)
 
 
-def _one_row(line: BBox, pieces: Sequence[BBox]) -> bool:
-    """Se `pieces` são pedaços de uma linha só, escrita no sentido de `line`.
+def _runs_along(line: BBox, piece: Chunk) -> bool:
+    """Se `piece` é escrita no sentido de `line`: as duas em pé, ou as duas deitadas.
 
-    Os pedaços de uma linha têm o sentido dela e ficam na mesma fileira:
-    todos se sobrepõem no eixo curto. Fileiras de um parágrafo ou de uma
-    tabela não se sobrepõem nele, e uma linha deitada não é pedaço de uma
-    linha em pé.
+    Uma letra só não tem sentido, e acompanha qualquer linha.
     """
-    upright = _is_vertical(line)
-    if any(_is_vertical(piece) != upright for piece in pieces):
-        return False
-    if upright:
+    if len("".join(piece.text.split())) <= 1:
+        return True
+    return _is_vertical(piece.bbox) == _is_vertical(line)
+
+
+def _one_row(line: BBox, pieces: Sequence[BBox]) -> bool:
+    """Se `pieces` ficam na mesma fileira de `line`: todos se sobrepõem no eixo curto dela.
+
+    Os pedaços de uma linha ficam numa fileira só. As fileiras de um
+    parágrafo ou de uma tabela não se sobrepõem nesse eixo.
+    """
+    if _is_vertical(line):
         return max((b.x0 for b in pieces), default=0.0) < min((b.x1 for b in pieces), default=1.0)
     return max((b.y0 for b in pieces), default=0.0) < min((b.y1 for b in pieces), default=1.0)
 
@@ -1630,10 +1635,12 @@ def _in_place_of_pixels(
     entra pela posição, e as que vêm seguidas assim ficam na ordem de
     `layer`, a ordem em que a tarja casou.
 
-    A linha da camada só troca o que é a mesma linha: pedaços escritos no
-    sentido dela, todos na mesma fileira (`_one_row`). Uma linha da camada
-    com a caixa de um bloco, como a tarja que o OCR de terceiros junta ao
-    texto ao lado, cobre fileiras do corpo: ela entra, e o corpo fica.
+    A linha da camada só troca o que é a mesma linha. O pedaço escrito em
+    outro sentido fica (`_runs_along`): a linha deitada que cruza a tarja em
+    pé não é pedaço dela. Os demais saem quando estão todos na mesma fileira
+    (`_one_row`). Uma linha da camada com a caixa de um bloco, como a tarja
+    que o OCR de terceiros junta ao texto ao lado, cobre fileiras do corpo:
+    ela entra, e o corpo fica.
     """
     if not layer:
         return list(lines), []
@@ -1651,6 +1658,7 @@ def _in_place_of_pixels(
             i
             for i in same
             if 2 * out[i].bbox.intersection(line.bbox) >= out[i].bbox.area
+            and _runs_along(line.bbox, out[i])
             and _confirmed_keys(redundant, page, [out[i]]) <= brought
         ]
         if not _one_row(line.bbox, [out[i].bbox for i in gone]):

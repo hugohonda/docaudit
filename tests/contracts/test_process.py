@@ -3883,3 +3883,8 @@ def test_a_layer_line_replaces_the_pieces_of_the_same_row_and_direction():
     merged, swapped = _in_place_of_pixels(page, [across], [strip], [])
     assert {c.text for c in merged} == {"tarja", "fls. 12"}
     assert swapped == []
+    merged, swapped = _in_place_of_pixels(page, [*pieces, across], [strip], [])
+    assert {c.text for c in merged} == {"tarja", "fls. 12"}, (
+        "a linha que cruza fica, e os pedaços saem"
+    )
+    assert len(swapped) == 2
