@@ -175,6 +175,25 @@ def test_a_layer_line_does_not_hide_a_reader_that_failed_on_the_raster():
     assert result.decisions[0].incomplete
 
 
+def test_a_raster_reader_with_nothing_stored_passes_the_raster_to_the_next_one():
+    """A leitura guardada sem a página não encerra a cascata: o corpo vai ao OCR seguinte."""
+    doc = make_scanned_pdf(["Num. 41560374 - Pag. 2"], render_mode=0, text_y=30)
+    nothing = StoredRead("guardada", "v1", lambda page: None)
+    result = process(doc, cheap=["text_layer", nothing, FakeOCR()])
+    assert result.read_by() == {0: ("fake-ocr", "text_layer")}
+
+
+def test_a_raster_reader_that_fails_passes_the_raster_to_the_next_one():
+    """A falha no raster é como a mão vazia: o seguinte lê, e a página não fica incompleta."""
+    doc = make_scanned_pdf(["Num. 41560374 - Pag. 2"], render_mode=0, text_y=30)
+    cheap = ["text_layer", _FailsOnPage(None), FakeOCR()]
+    with pytest.warns(RuntimeWarning, match="falha falhou"):
+        result = process(doc, policy="all_cheap", cheap=cheap)
+    assert result.read_by() == {0: ("fake-ocr", "text_layer")}
+    assert not result.decisions[0].incomplete
+    assert result.decisions[0].failures
+
+
 def test_a_costly_reader_failing_keeps_the_cheap_read_whole():
     """A leitura barata ficou inteira: a falha do leitor caro não a torna incompleta."""
     doc = make_scanned_pdf(["CPF 529.982.247-27"])
