@@ -21,6 +21,7 @@ docaudit.process(
     entities=None,
     stamps=None,
     folhas=None,
+    gazettes=None,
     spans=False,
     allow_external=False,
     cache=None,
@@ -43,9 +44,9 @@ docaudit.process(
 | `layout` | `Layout` | `None` | o [detector de layout](glossary.md#detector-de-layout) que põe as linhas de todos os leitores na ordem dos blocos da página |
 | `trust_layer` | `TrustLayer`: `"visible"` ou `"always"` | `"visible"` | o que fazer com a [camada de OCR](glossary.md#camada-de-ocr) de uma página `searchable_scan`; ver abaixo |
 | `entities` | sequência de `Check` | as da política e `DEFAULT_ENTITIES` | as verificações cujos valores saem em `Result.entities`; ver [Entidades padrão](entities.md) |
-| `stamps` | sequência de `StampFormat` ou de nomes | `DEFAULT_STAMPS`, o e-SAJ nas duas ordens | os formatos de [tarja](glossary.md#tarja) procurados na camada de texto, para `Page.stamp`. `[]` não procura nenhum |
+| `stamps` | sequência de `StampFormat` ou de nomes | `None`: não procura nenhum | os formatos de [tarja](glossary.md#tarja) procurados na camada de texto, para `Page.stamp`. A tarja é de um sistema de processo, e quem chama diz qual |
 | `folhas` | sequência de `Check` ou de nomes | `FOLHA`, `fls. N` | as formas de folha procuradas nas linhas de elemento fixo, para `Page.folha`. `[]` não procura nenhuma |
-| `gazettes` | sequência de `GazetteFormat` ou de nomes | `DEFAULT_GAZETTES`, os três conhecidos | os formatos de cabeçalho de diário oficial procurados na camada de texto, para `Page.gazette`. `[]` não procura nenhum |
+| `gazettes` | sequência de `GazetteFormat` ou de nomes | `None`: não procura nenhum | os formatos de cabeçalho de diário oficial procurados na camada de texto, para `Page.gazette` |
 | `spans` | `bool` | `False` | põe em cada `Entity.span` o começo e o fim do valor no texto das linhas dele |
 | `allow_external` | `bool` | `False` | autoriza os leitores [externos](glossary.md#externo), que enviam a página para fora da máquina |
 | `cache` | `ModelCallCache` | `None` | guarda cada leitura; uma segunda execução lê do disco |

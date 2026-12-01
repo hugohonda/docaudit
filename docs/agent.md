@@ -75,7 +75,8 @@ Duas vistas do mesmo resultado reduzem o que vai ao modelo:
 
 - `result.pieces()` agrupa as páginas seguidas com a mesma tarja, a faixa que
   o sistema do tribunal imprime na margem. O modelo pede o texto de uma peça,
-  e não dos autos inteiros.
+  e não dos autos inteiros. A tarja só é procurada no formato pedido em
+  `stamps=`.
 - `result.records()` junta as linhas em fileiras e blocos pela posição das
   caixas. `record.text` dá uma tabela com as células separadas por ` | ` e
   um parágrafo com as linhas juntas. `record.chunk_ids` leva de volta a cada
@@ -84,7 +85,7 @@ Duas vistas do mesmo resultado reduzem o que vai ao modelo:
 ```python
 from docaudit import process
 
-result = process("autos.pdf")
+result = process("autos.pdf", stamps=["e-saj", "e-saj-conferencia-antes"])
 for piece in result.pieces():
     lines = [c for c in result.chunks if c.page in piece.pages]
     print(piece.code, piece.pages, len(lines))

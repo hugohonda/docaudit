@@ -42,8 +42,6 @@ from docaudit.cache import call_key
 from docaudit.pdf import PageView, merge_touching
 from docaudit.policies import (
     DEFAULT_ENTITIES,
-    DEFAULT_GAZETTES,
-    DEFAULT_STAMPS,
     FOLHA,
     FOLHA_FORMATS,
     GAZETTE_FORMATS,
@@ -799,7 +797,7 @@ def _stamp_of(form: StampFormat, match: re.Match[str], lines: Sequence[Chunk]) -
 
 def gazettes_of(
     by_page: Mapping[int, Sequence[Chunk]],
-    formats: Sequence[GazetteFormat] = DEFAULT_GAZETTES,
+    formats: Sequence[GazetteFormat],
 ) -> dict[int, Gazette]:
     """O cabeçalho de diário oficial de cada página, num dos `formats`, pela camada de texto.
 
@@ -862,7 +860,7 @@ def _drawn_key(drawn: DrawOrder | None, index: int) -> Callable[[Chunk], tuple[i
 
 def stamps_of(
     by_page: Mapping[int, Sequence[Chunk]],
-    formats: Sequence[StampFormat] = DEFAULT_STAMPS,
+    formats: Sequence[StampFormat],
     drawn: DrawOrder | None = None,
 ) -> dict[int, Stamp]:
     """A tarja de cada página, num dos `formats`, pela camada de texto.
@@ -2078,16 +2076,15 @@ def process(
             Uma verificação aqui só extrai; para que ela também encaminhe a
             página, entra como `FailsCheck` na política.
         stamps: os formatos de tarja (`StampFormat`) procurados na camada
-            de texto, para `Page.stamp`. `None`, o padrão, é
-            `DEFAULT_STAMPS`, a tarja do e-SAJ; `[]` não procura nenhuma. Um
-            nome vem de `STAMP_FORMATS`.
+            de texto, para `Page.stamp`. `None`, o padrão, não procura
+            nenhuma: a tarja é de um sistema de processo, e quem chama diz
+            qual. Um nome vem de `STAMP_FORMATS`.
         folhas: as formas de folha (`Check` com o grupo `number`) procuradas
             nas linhas de elemento fixo, para `Page.folha`. `None` é `FOLHA`,
             `fls. N`; `[]` não procura nenhuma. Um nome vem de `FOLHA_FORMATS`.
         gazettes: os formatos de cabeçalho de diário oficial (`GazetteFormat`)
-            procurados na camada de texto, para `Page.gazette`. `None` é
-            `DEFAULT_GAZETTES`; `[]` não procura nenhum. Um nome vem de
-            `GAZETTE_FORMATS`.
+            procurados na camada de texto, para `Page.gazette`. `None`, o padrão,
+            não procura nenhum. Um nome vem de `GAZETTE_FORMATS`.
         spans: `True` põe em cada `Entity.span` onde o valor está no texto
             das linhas dele. Desligado por omissão: o resultado fica do
             tamanho que tinha.
@@ -2222,9 +2219,9 @@ def run_pipeline(
     entity_checks = _entity_checks(policy, entities)
     # O número com vírgula sem `R$` só conta quando uma verificação pedida o declara.
     bare = _bare_field([*(c.check for c in checks), *entity_checks])
-    stamp_formats = _named(stamps, DEFAULT_STAMPS, STAMP_FORMATS)
+    stamp_formats = _named(stamps, (), STAMP_FORMATS)
     folha_checks = _named(folhas, (FOLHA,), FOLHA_FORMATS)
-    gazette_formats = _named(gazettes, DEFAULT_GAZETTES, GAZETTE_FORMATS)
+    gazette_formats = _named(gazettes, (), GAZETTE_FORMATS)
     for check in folha_checks:
         if "number" not in check.pattern.groupindex:
             raise ValueError(f"a folha {check.name!r} precisa do grupo `number`")

@@ -4,9 +4,9 @@ A tarja é a faixa que o sistema eletrônico do tribunal imprime na margem de
 cada página, com o código do documento e a assinatura. A folha é o número
 carimbado na página dos autos, que não coincide com o índice da página.
 
-Por padrão, `Page.stamp` procura a tarja do e-SAJ nas suas duas ordens, e
-`Page.folha` o carimbo `fls. N`. Os outros sistemas imprimem outra coisa, e cada um entra pelo nome
-do formato:
+Por padrão, `process()` não procura tarja nenhuma, e `Page.stamp` fica `None`:
+a tarja é de um sistema de processo, e quem chama diz qual. `Page.folha`
+procura o carimbo `fls. N`. Cada sistema entra pelo nome do formato:
 
 ```python
 from docaudit import process

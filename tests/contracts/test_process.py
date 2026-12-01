@@ -25,6 +25,8 @@ from docaudit.policies import (
     AMOUNT_BRL,
     CPF,
     ESAJ_STAMP,
+    ESAJ_STAMP_CONFERENCE_FIRST,
+    GAZETTE_FORMATS,
     Check,
     EvidenceRouter,
     FailsCheck,
@@ -1221,6 +1223,8 @@ def _strip(process_number: str, code: str, *, signer: str = "FULANO DE TAL") -> 
 
 
 _OWN = "9000705-10.2024.8.26.0354"
+_ESAJ = ["e-saj", "e-saj-conferencia-antes"]
+_ESAJ_FORMATS = (ESAJ_STAMP, ESAJ_STAMP_CONFERENCE_FIRST)
 
 
 def test_a_gazette_page_carries_its_edition_and_a_cited_gazette_does_not():
@@ -1246,7 +1250,9 @@ def test_a_gazette_page_carries_its_edition_and_a_cited_gazette_does_not():
             "Eletronico - Caderno Editais Sao Paulo, Ano X - Edicao 1 2"
         ),
     )
-    pages = process(doc, policy="all_cheap", cheap=["text_layer"]).pages
+    pages = process(
+        doc, policy="all_cheap", cheap=["text_layer"], gazettes=list(GAZETTE_FORMATS)
+    ).pages
     dje, inner, numbered, cited, impossible = (p.gazette for p in pages)
     assert dje is not None
     assert (dje.format, dje.edition, dje.published, dje.volume, dje.section, dje.page) == (
@@ -1299,7 +1305,7 @@ def test_the_evidence_of_a_value_lists_the_stamp_the_body_and_a_near_miss():
     doc = make_scanned_pdf(list(_strip(_OWN, "AbCd1234")), render_mode=0, text_y=100)
     near = _OWN[:-1] + ("1" if _OWN[-1] != "1" else "2")
     body = _Says("body", {0: f"Processo {_OWN} e apenso {near}"})
-    result = process(doc, policy="all_cheap", cheap=["text_layer", body])
+    result = process(doc, policy="all_cheap", cheap=["text_layer", body], stamps=_ESAJ)
     assert result.pages[0].stamp is not None
     sources = {c.id: c.source for c in result.chunks}
     read = {e.value: e for e in result.entities if sources[e.chunk_ids[0]] == "body"}
@@ -1352,7 +1358,7 @@ def test_the_page_carries_its_own_stamp():
         _stamped("Folha sem tarja"),
         _stamped("Dois signatarios", two_signers[0].replace(" .", ""), two_signers[1]),
     )
-    result = process(doc, policy="all_cheap", cheap=["text_layer"])
+    result = process(doc, policy="all_cheap", cheap=["text_layer"], stamps=_ESAJ)
     assert [p.stamp.code if p.stamp else None for p in result.pages] == [
         "AbCd1234",
         "AbCd1234",
@@ -1395,8 +1401,22 @@ def test_each_page_of_a_bundle_keeps_the_stamp_of_its_own_process():
         _stamped("Peca dois", *_strip(other, "ZzZz9999")),
         _stamped("Peca tres", *_strip(other, "ZzZz9999")),
     )
-    result = process(doc, policy="all_cheap", cheap=["text_layer"])
+    result = process(doc, policy="all_cheap", cheap=["text_layer"], stamps=_ESAJ)
     assert [p.stamp.process if p.stamp else None for p in result.pages] == [_OWN, other, other]
+
+
+def test_no_stamp_and_no_gazette_are_looked_for_unless_asked():
+    """A tarja e o diário são de um sistema: sem o formato pedido, nenhum é procurado."""
+    doc = make_pdf(_stamped("Peticao inicial", *_strip(_OWN, "AbCd1234")))
+
+    result = process(doc, policy="all_cheap", cheap=["text_layer"])
+
+    assert result.pages[0].stamp is None
+    assert result.run is not None
+    assert result.run.stamps == ()
+    assert result.run.gazettes == ()
+    asked = process(doc, policy="all_cheap", cheap=["text_layer"], stamps=["e-saj"])
+    assert asked.pages[0].stamp is not None
 
 
 def test_stamps_are_looked_for_only_in_the_formats_asked():
@@ -1508,10 +1528,10 @@ def test_the_stamp_drawn_last_wins_even_when_its_lines_are_drawn_out_of_order():
         for i, text in enumerate([*origin, *own])
     ]
     drawn = {lines[1].id: 0, lines[0].id: 1, lines[3].id: 2, lines[2].id: 3}
-    (stamp,) = stamps_of({0: lines}, drawn=lambda _: drawn).values()
+    (stamp,) = stamps_of({0: lines}, _ESAJ_FORMATS, drawn=lambda _: drawn).values()
     assert stamp.code == "EfGh5678"
     reversed_drawing = {lines[3].id: 0, lines[2].id: 1, lines[1].id: 2, lines[0].id: 3}
-    (stamp,) = stamps_of({0: lines}, drawn=lambda _: reversed_drawing).values()
+    (stamp,) = stamps_of({0: lines}, _ESAJ_FORMATS, drawn=lambda _: reversed_drawing).values()
     assert stamp.code == "ZzZz9999"
 
 
@@ -1531,7 +1551,7 @@ def test_the_stamp_of_the_case_wins_even_when_only_the_origin_matches_in_reading
         Chunk.make(page, margin, "text_layer", own_sign, reading_order=4),
     ]
     drawn = {lines[0].id: 0, lines[1].id: 1, lines[3].id: 2, lines[2].id: 3, lines[4].id: 4}
-    (stamp,) = stamps_of({0: lines}, drawn=lambda _: drawn).values()
+    (stamp,) = stamps_of({0: lines}, _ESAJ_FORMATS, drawn=lambda _: drawn).values()
     assert (stamp.code, stamp.process) == ("EfGh5678", _OWN)
 
 
@@ -1547,7 +1567,7 @@ def test_two_stamps_in_one_margin_do_not_mix_the_signature_of_one_with_the_check
         for i, text in enumerate([own_conf, own_sign, origin_conf, origin_sign])
     ]
     drawn = {lines[2].id: 0, lines[3].id: 1, lines[0].id: 2, lines[1].id: 3}
-    (stamp,) = stamps_of({0: lines}, drawn=lambda _: drawn).values()
+    (stamp,) = stamps_of({0: lines}, _ESAJ_FORMATS, drawn=lambda _: drawn).values()
     assert (stamp.code, stamp.process) == ("EfGh5678", _OWN)
 
 
@@ -1555,7 +1575,7 @@ def test_a_signature_line_closed_by_the_sheet_stamp_still_makes_a_stamp():
     """O carimbo de folha no fim da linha da assinatura não desfaz a tarja."""
     sign, conf = _strip(_OWN, "AbCd1234")
     doc = make_pdf(_stamped("Peca", sign.rstrip(" .") + " . fls. 8", conf))
-    (page,) = process(doc, policy="all_cheap", cheap=["text_layer"]).pages
+    (page,) = process(doc, policy="all_cheap", cheap=["text_layer"], stamps=_ESAJ).pages
     assert page.stamp is not None
     assert (page.stamp.format, page.stamp.code) == ("e-saj", "AbCd1234")
 
@@ -2716,7 +2736,7 @@ def test_the_stamp_drawn_in_sight_over_a_scan_is_read_from_the_layer():
     body = [f"Processo {_OWN}", "segunda linha", "terceira linha", "quarta linha", "quinta linha"]
     doc = make_scanned_pdf(body, stamped=(*strip, "fls. 12"))
     reader = _OverLayer({strip[0]: "Este documento e copla do orlginal", strip[1]: "Para confenr"})
-    result = process(doc, policy="all_cheap", cheap=[reader])
+    result = process(doc, policy="all_cheap", cheap=[reader], stamps=_ESAJ)
     page = result.pages[0]
     assert page.substrate.value == "searchable_scan"
     assert page.stamp is not None
@@ -2742,7 +2762,9 @@ def test_under_always_only_the_inked_lines_of_a_scan_are_composed_text():
     strip = _strip(_OWN, "AbCd1234")
     body = ["corpo da peticao", "segunda linha", "terceira linha", "quarta linha", *strip]
     doc = make_scanned_pdf(body, stamped=["RECEBIDO EM 12/03/2024"])
-    result = process(doc, policy="all_cheap", cheap=["text_layer"], trust_layer="always")
+    result = process(
+        doc, policy="all_cheap", cheap=["text_layer"], trust_layer="always", stamps=_ESAJ
+    )
     page = result.pages[0]
     assert page.substrate.value == "searchable_scan"
     assert page.stamp is not None
@@ -2939,7 +2961,9 @@ def test_a_stamp_format_with_a_timezone_gives_an_aware_time():
     with_tz = replace(ESAJ_STAMP, tz="America/Sao_Paulo")
     doc = make_pdf(_stamped("Peticao inicial", *_strip(_OWN, "AbCd1234")))
 
-    naive = process(doc, policy="all_cheap", cheap=["text_layer"]).pages[0].stamp
+    naive = (
+        process(doc, policy="all_cheap", cheap=["text_layer"], stamps=[ESAJ_STAMP]).pages[0].stamp
+    )
     aware = process(doc, policy="all_cheap", cheap=["text_layer"], stamps=[with_tz]).pages[0].stamp
 
     assert naive is not None
@@ -2967,7 +2991,7 @@ def test_pieces_group_consecutive_pages_by_stamp_code():
         _stamped("Outra folha sem tarja"),
         _stamped("Decisao", *_strip(_OWN, "AbCd1234")),
     )
-    result = process(doc, policy="all_cheap", cheap=["text_layer"])
+    result = process(doc, policy="all_cheap", cheap=["text_layer"], stamps=_ESAJ)
     pieces = result.pieces()
 
     assert [(p.code, p.pages) for p in pieces] == [
@@ -3589,7 +3613,7 @@ def test_the_stamp_in_sight_wins_over_any_pixel_read_of_it_not_only_on_a_searcha
     reader = _OverLayer(
         {strip[0]: "Este documento e copla do orlginal", strip[1]: "Para confenr 9000705-1O"}
     )
-    result = process(doc, policy="all_cheap", cheap=[reader])
+    result = process(doc, policy="all_cheap", cheap=[reader], stamps=_ESAJ)
     page = result.pages[0]
     assert page.substrate.value != "searchable_scan"
     assert page.stamp is not None
@@ -3603,7 +3627,7 @@ def test_the_esaj_stamp_with_the_conference_line_first_is_a_stamp():
     e na página relida pelo leitor caro, cuja ordem de leitura põe a segunda coluna antes."""
     sign, conf = _strip(_OWN, "AbCd1234")
     doc = make_pdf(_stamped("Peca", conf, sign))
-    (page,) = process(doc, policy="all_cheap", cheap=["text_layer"]).pages
+    (page,) = process(doc, policy="all_cheap", cheap=["text_layer"], stamps=_ESAJ).pages
     assert page.stamp is not None
     assert (page.stamp.code, page.stamp.process, page.stamp.signer) == (
         "AbCd1234",
@@ -3631,11 +3655,13 @@ def test_a_stamp_split_by_other_layer_lines_in_reading_order_matches_in_drawing_
         ),
         Chunk.make(page, box, "text_layer", sign, reading_order=2),
     ]
-    assert stamps_of({0: lines}) == {}, "nas duas ordens de leitura a linha do corpo separa a tarja"
+    assert stamps_of({0: lines}, _ESAJ_FORMATS) == {}, (
+        "nas duas ordens de leitura a linha do corpo separa a tarja"
+    )
     drawn = {
         lines[1].id: 0,
         lines[0].id: 1,
         lines[2].id: 2,
     }  # o tribunal desenha a conferência antes
-    (stamp,) = stamps_of({0: lines}, drawn=lambda _: drawn).values()
+    (stamp,) = stamps_of({0: lines}, _ESAJ_FORMATS, drawn=lambda _: drawn).values()
     assert (stamp.code, stamp.process) == ("AbCd1234", _OWN)
