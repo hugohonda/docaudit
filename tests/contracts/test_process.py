@@ -3518,3 +3518,26 @@ def test_the_esaj_stamp_with_the_conference_line_first_is_a_stamp():
     )
     assert page.stamp.at is not None
     assert page.stamp.at.strftime("%d/%m/%Y %H:%M") == "23/05/2020 15:19"
+
+
+def test_a_stamp_split_by_other_layer_lines_in_reading_order_matches_in_drawing_order():
+    """Na página relida pelo leitor caro, a ordem de leitura pode pôr outras linhas da camada
+    entre as duas da tarja; desenhadas, as duas ficam juntas, e a tarja casa nessa ordem."""
+    (page,) = load_pages(make_scanned_pdf(["x"]))
+    sign, conf = _strip(_OWN, "AbCd1234")
+    box = BBox(x0=0.95, y0=0.1, x1=0.97, y1=0.9)
+    lines = [
+        Chunk.make(page, box, "text_layer", conf, reading_order=0),
+        Chunk.make(
+            page,
+            BBox(x0=0.1, y0=0.1, x1=0.5, y1=0.12),
+            "text_layer",
+            "Excelentissimo",
+            reading_order=1,
+        ),
+        Chunk.make(page, box, "text_layer", sign, reading_order=2),
+    ]
+    assert stamps_of({0: lines}) == {}, "na ordem de leitura a linha do corpo separa a tarja"
+    drawn = {lines[1].id: 0, lines[2].id: 1, lines[0].id: 2}
+    (stamp,) = stamps_of({0: lines}, drawn=lambda _: drawn).values()
+    assert (stamp.code, stamp.process) == ("AbCd1234", _OWN)

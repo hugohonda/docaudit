@@ -10,6 +10,8 @@ Antes da 1.0.0, a API pode mudar numa versão menor.
 
 ### Corrigido
 
+- `stamps_of` casa a tarja na ordem de desenho quando nenhuma casa na ordem de leitura: na página relida
+  pelo leitor caro, outras linhas da camada podem cair entre as duas linhas da tarja.
 - `ESAJ_STAMP_CONFERENCE_FIRST` (`"e-saj-conferencia-antes"`, em `DEFAULT_STAMPS`): a tarja do e-SAJ com a
   linha da conferência antes da assinatura é tarja. Chega assim na própria página e na página relida
   por pixels, cuja ordem de leitura pode pôr a segunda coluna da tarja vertical antes da primeira; a

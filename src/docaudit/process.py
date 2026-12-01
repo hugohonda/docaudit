@@ -864,7 +864,8 @@ def stamps_of(
     sistema carimba a página ao juntá-la, depois do que ela já trazia, e vale
     a tarja cuja última linha foi desenhada por último. `drawn` dá a ordem de
     desenho, que o pipeline tira do PDF; sem ela, vale a ordem de leitura. A
-    tarja casa sempre na ordem de leitura. A regra é da página, e
+    tarja casa na ordem de leitura e, quando nenhuma casa nela, na ordem de
+    desenho. A regra é da página, e
     vale num PDF que junta peças de vários processos.
     Chama-se antes de reordenar pelo layout.
     """
@@ -872,6 +873,10 @@ def stamps_of(
     for index, chunks in by_page.items():
         layer = [c for c in chunks if c.source == TextLayerReader.name]
         stamps = _stamps_in(sorted(layer, key=lambda c: c.reading_order or 0), formats)
+        if not stamps and drawn is not None:
+            # Na página relida pelo leitor caro, outras linhas da camada podem cair entre as duas da
+            # tarja na ordem de leitura; desenhadas, elas ficam juntas.
+            stamps = _stamps_in(sorted(layer, key=_drawn_key(drawn, index)), formats)
         if len(stamps) > 1 and drawn is not None:
             # A tarja casa na ordem do texto; a ordem de desenho escolhe entre
             # as tarjas, pela última linha desenhada de cada uma, e não reordena
