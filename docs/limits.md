@@ -62,9 +62,10 @@ precisa conhecer antes de confiar num resultado.
   própria.
 - **Tipo de cada [peça](glossary.md#peca).** `Result.pieces()` agrupa as páginas seguidas com a
   mesma [tarja](glossary.md#tarja). A tarja é achada na camada de texto, nos formatos de
-  `stamps=`. Por padrão, só a do e-SAJ
+  `stamps=`
   ([Tarja e folha de outro sistema](recipes/stamps.md)). Na digitalização sem camada de
-  texto, a tarja está só nos pixels, e `Page.stamp` fica `None`. Dizer se a peça é
+  texto, a tarja está só nos pixels, e `Page.stamp` fica `None`. Na digitalização com camada
+  de OCR, a tarja que só a camada oculta traz não conta: vale a desenhada à vista. Dizer se a peça é
   petição, decisão ou certidão fica com quem lê.
 - **Exportação além de JSON e Markdown simples.** Não há DocTags, HTML de
   documento nem formato de layout.

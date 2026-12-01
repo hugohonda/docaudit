@@ -25,6 +25,14 @@ Antes da 1.0.0, a API pode mudar numa versão menor.
   `DEFAULT_STAMPS` e `DEFAULT_GAZETTES`, e `stamps_of` e `gazettes_of` passam a exigir os formatos.
   `STAMP_FORMATS` e `GAZETTE_FORMATS` seguem com todos os formatos pelo nome. A folha `fls. N` e as
   entidades padrão não mudam.
+- A tarja e o cabeçalho de diário saem da camada de texto de cada página, uma vez, antes de qualquer
+  leitor. Valem as linhas em que a leitura confia: na digitalização com camada de OCR, só as
+  desenhadas à vista, a menos que `trust_layer="always"`. As linhas da tarja, do diário e do carimbo
+  de folha entram no resultado em qualquer página, no lugar das linhas dos pixels.
+- `StampFormat.pattern` aceita uma tupla de expressões, as partes da tarja. A tarja vale com um
+  casamento de cada parte em linhas vizinhas no desenho da página, em qualquer ordem. O formato de
+  uma expressão só continua valendo. `"e-saj"` lê as duas ordens das linhas da tarja.
+- A camada de texto de uma página é lida uma vez por execução.
 
 ### Removido
 
@@ -33,20 +41,13 @@ Antes da 1.0.0, a API pode mudar numa versão menor.
 
 ### Corrigido
 
-- Com a ordem de desenho da página, `stamps_of` casa a tarja nas duas ordens: a de desenho
-  acrescenta a tarja cujas linhas a de leitura não usou, mesmo quando a de leitura achou outra. Na
-  página copiada de outro processo, a tarja da origem inteira na ordem de leitura escondia a do
-  processo, partida por uma linha do corpo.
-- Uma tarja só vale com as linhas vizinhas no desenho da página. Com duas tarjas na mesma margem,
-  a ordem de leitura juntava a assinatura de uma e a conferência da outra numa tarja só.
+- A tarja não depende mais de quem leu o corpo da página. Na página relida inteira pelo leitor
+  caro, a tarja lida pelos pixels perdia o número do processo, e a ordem de leitura separava ou
+  invertia as linhas dela. `Page.stamp` sai da camada de texto antes dos leitores.
+- Na página copiada de outro processo, com duas tarjas, vale a do processo, desenhada por último, em
+  qualquer leitura. Duas tarjas na mesma margem não misturam a assinatura de uma com a conferência
+  da outra.
 - A tarja do e-SAJ cuja linha da assinatura termina com o carimbo de folha (`... . fls. 8`) casa.
-- `ESAJ_STAMP_CONFERENCE_FIRST` (`"e-saj-conferencia-antes"`, em `DEFAULT_STAMPS`): a tarja do e-SAJ com a
-  conferência antes da assinatura é tarja. Quem passa `stamps=["e-saj"]` precisa pedir as duas.
-- `stamps_of` casa a tarja na ordem de desenho quando nenhuma casa na de leitura: na página relida pelo
-  leitor caro, outras linhas da camada caem entre as duas da tarja. A ordem de desenho de cada página
-  é lida do PDF uma vez só.
-- A tarja à vista na camada entra no lugar da leitura por pixels em qualquer página lida por pixels, e
-  não só na digitalização com camada de OCR: a página relida pelo leitor caro ficava sem `Page.stamp`.
 - O raster que a camada de texto deixa sem ler vai a cada leitor seguinte até um devolver linhas. Antes,
   só o primeiro tentava: um `StoredRead` sem a página, ou um leitor que falhava, deixava o corpo da
   digitalização sem leitura, com a página só com a tarja.
@@ -55,7 +56,7 @@ Antes da 1.0.0, a API pode mudar numa versão menor.
 
 Para quem lê a tarja ou o diário sem pedir o formato:
 
-- A tarja do e-SAJ: `process(..., stamps=["e-saj", "e-saj-conferencia-antes"])`.
+- A tarja do e-SAJ: `process(..., stamps=["e-saj"])`.
 - O cabeçalho de diário: `process(..., gazettes=["dje-sp", "municipal-ano-edicao",
   "municipal-ano-numero"])`, ou só os que os seus documentos trazem.
 

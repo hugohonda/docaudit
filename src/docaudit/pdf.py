@@ -99,14 +99,25 @@ class PageView:
     regions_version: str | None = None
     """O `output_version` do detector que produziu `regions`."""
 
-    def __init__(self, pdf: pdfium.PdfDocument, page: Page, *, dpi: int | None = None) -> None:
-        """Guarda o documento aberto e a página; nada é lido até alguém pedir."""
+    def __init__(
+        self,
+        pdf: pdfium.PdfDocument,
+        page: Page,
+        *,
+        dpi: int | None = None,
+        drawn: Sequence[DrawnLine] | None = None,
+    ) -> None:
+        """Guarda o documento aberto e a página; nada é lido até alguém pedir.
+
+        `drawn` são as linhas da camada já lidas por `drawn_lines_of`: com
+        elas, a vista não lê a camada de novo.
+        """
         self._pdf = pdf
         self._page = page
         self._dpi = dpi
         self._pixels: dict[bool, Image.Image] = {}
         self._images: dict[bool, bytes] = {}
-        self._drawn: Sequence[DrawnLine] | None = None
+        self._drawn: Sequence[DrawnLine] | None = drawn
         self._requests = 0
         self.box: BBox | None = None
         """A caixa do recorte, numa `RegionView`; `None` é a página inteira."""

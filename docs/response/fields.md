@@ -59,7 +59,8 @@ margem de cada página de uma peça.
 Fora `code`, o campo que o formato não imprime sai `null`. Na página copiada
 de outro processo, vale a última tarja desenhada. Uma tarja só conta com as
 suas linhas vizinhas no desenho da página: duas tarjas na mesma margem não se
-misturam. A tarja cujo número de
+misturam. A tarja sai da camada de texto antes dos leitores, e não muda com
+quem leu o corpo da página. A tarja cujo número de
 processo falha o dígito do CNJ não conta como tarja. Um formato sem número CNJ
 desliga essa conferência com `process_check=None`.
 
