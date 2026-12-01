@@ -127,13 +127,14 @@ def _peak_rss_mb() -> float:
 def measure(paths: dict[str, Path], options: dict[str, Any]) -> dict[str, Any]:
     """A medida de cada PDF de `paths`, pelo nome dele, com a versão do pacote e as opções usadas.
 
-    O documento que `process()` recusa fica na saída com o erro, e a medida segue.
+    O arquivo que `process()` recusa como documento fica na saída com o erro, e a
+    medida segue. Uma opção recusada vale para todos e interrompe a medida.
     """
     documents: list[dict[str, Any]] = []
     for name, path in paths.items():
         try:
             measured = measure_document(path, options)
-        except (docaudit.DocumentError, RuntimeError, ValueError) as exc:
+        except docaudit.DocumentError as exc:
             measured = {"pages": [], "error": f"{type(exc).__name__}: {exc}"}
         documents.append({"name": name, **measured})
     return {

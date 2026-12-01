@@ -38,7 +38,7 @@ integration:
     uv run pytest -m integration
 
 # Mede `process()` nos PDFs de uma pasta e grava o JSON; `bench/compare.py` compara duas medidas.
-bench pasta saida="medida.json" *args:
+bench pasta saida *args:
     uv run python bench/measure.py {{pasta}} -o {{saida}} {{args}}
 
 docs:

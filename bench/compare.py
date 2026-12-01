@@ -9,7 +9,8 @@ valor ficou igual, apareceu, sumiu ou trocou. Soma as entidades por campo e
 estado, as leituras da camada, as renderizações e os segundos por etapa.
 
 Com `--strict`, sai com 1 quando alguma página perdeu ou trocou a tarja, a
-folha ou o diário.
+folha ou o diário, quando uma página medida antes falta depois, ou quando
+um documento falhou numa das medidas.
 """
 
 from __future__ import annotations
@@ -21,7 +22,7 @@ from collections import Counter
 from pathlib import Path
 from typing import Any
 
-__all__ = ["compare", "render"]
+__all__ = ["compare", "passes", "render"]
 
 _FIELDS = ("stamp", "folha", "gazette")
 _OUTCOMES = ("igual", "ganhou", "perdeu", "trocou")
@@ -103,6 +104,10 @@ def compare(before: dict[str, Any], after: dict[str, Any]) -> dict[str, Any]:
                 )
     return {
         "versions": {"before": before["docaudit"], "after": after["docaudit"]},
+        "failed": {
+            "before": [d["name"] for d in before["documents"] if "error" in d],
+            "after": [d["name"] for d in after["documents"] if "error" in d],
+        },
         "pages": {
             "both": len(both),
             "only_before": len(set(old) - both),
@@ -116,6 +121,13 @@ def compare(before: dict[str, Any], after: dict[str, Any]) -> dict[str, Any]:
         "before": {**_totals(old, both), "peak_rss_mb": before.get("peak_rss_mb")},
         "after": {**_totals(new, both), "peak_rss_mb": after.get("peak_rss_mb")},
     }
+
+
+def passes(report: dict[str, Any]) -> bool:
+    """Se nada sumiu nem trocou, nenhuma página de antes falta e nenhum documento falhou."""
+    lost = [c for c in report["changed"] if c["outcome"] != "ganhou"]
+    failed = report["failed"]["before"] or report["failed"]["after"]
+    return not lost and not failed and report["pages"]["only_before"] == 0
 
 
 def _pair(title: str, before: dict[str, Any], after: dict[str, Any]) -> list[str]:
@@ -135,6 +147,9 @@ def render(report: dict[str, Any], limit: int = 40) -> str:
         f"páginas nas duas: {pages['both']}   só antes: {pages['only_before']}"
         f"   só depois: {pages['only_after']}",
     ]
+    for side, names in report["failed"].items():
+        if names:
+            out.append(f"documentos que falharam ({side}): {len(names)}")
     for field, by_substrate in report["fields"].items():
         out.append(f"\n{field:<34}" + "".join(f"{o:>9}" for o in _OUTCOMES))
         for substrate, counts in by_substrate.items():
@@ -168,8 +183,7 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
     report = compare(json.loads(args.before.read_text()), json.loads(args.after.read_text()))
     print(json.dumps(report, indent=1, ensure_ascii=False) if args.json else render(report))
-    lost = [c for c in report["changed"] if c["outcome"] != "ganhou"]
-    return 1 if args.strict and lost else 0
+    return 1 if args.strict and not passes(report) else 0
 
 
 if __name__ == "__main__":

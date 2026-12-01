@@ -2,7 +2,8 @@
 
 from pathlib import Path
 
-from bench.compare import compare, render
+import pytest
+from bench.compare import compare, passes, render
 from bench.measure import measure
 from tests.support import make_pdf
 
@@ -51,3 +52,22 @@ def test_two_measures_of_the_same_pages_say_what_was_lost_gained_and_changed(tmp
     assert report["fields"]["gazette"]["born_digital"] == {"ganhou": 1}
     assert [c["outcome"] for c in report["changed"]] == ["perdeu", "trocou", "ganhou"]
     assert "stamp perdeu: AbCd1234 -> None" in render(report)
+
+
+def test_an_option_that_is_refused_stops_the_measure(tmp_path):
+    path = tmp_path / "doc.pdf"
+    path.write_bytes(make_pdf("BT /F1 9 Tf 40 800 Td (x) Tj ET"))
+    with pytest.raises(ValueError, match="desconhecido"):
+        measure({path.name: path}, {"policy": "all_cheap", "stamps": ["no-such-format"]})
+
+
+def test_a_comparison_does_not_pass_when_a_page_is_missing_or_a_document_failed(tmp_path):
+    before = _measured(tmp_path, "CPF 111.444.777-35")
+    same = _measured(tmp_path, "CPF 111.444.777-35")
+    assert passes(compare(before, same))
+
+    empty = {**same, "documents": [{"name": "doc.pdf", "pages": [], "error": "DocumentError: x"}]}
+    report = compare(before, empty)
+    assert report["pages"]["only_before"] == 1
+    assert report["failed"]["after"] == ["doc.pdf"]
+    assert not passes(report)
