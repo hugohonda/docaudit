@@ -59,8 +59,11 @@ class StoredRead:
             lookup: recebe a página (`Page.doc_id` e `Page.index` a
                 identificam) e devolve as linhas dela, nas coordenadas da
                 página inteira, ou None quando não há leitura guardada. Sem
-                linhas, o leitor devolve uma lista vazia, e a cascata segue
-                para o leitor seguinte.
+                linhas, o leitor devolve uma lista vazia: na cascata barata,
+                o leitor seguinte lê a página; como leitor caro, a página
+                fica com a leitura barata. Com `cache=`, a lista vazia também
+                vai para o cache: a linha guardada depois só aparece com
+                outra `output_version`.
 
         Raises:
             ValueError: `name` ou `output_version` vazio.

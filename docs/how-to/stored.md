@@ -10,6 +10,59 @@ do fornecedor que leu.
 
 ## Guardar
 
+### Durante a leitura
+
+Um leitor que envolve o seu guarda cada página inteira que ele lê. Os outros
+atributos são os do leitor envolvido: o nome, a versão e o gasto. O exemplo
+supõe um leitor que conta o gasto em `usage`, como o `AzureRead`; para um
+leitor sem `usage`, tire a propriedade.
+
+```python
+from docaudit.pdf import RegionView
+from docaudit.types import BBox, Chunk
+
+WHOLE = BBox(x0=0.0, y0=0.0, x1=1.0, y1=1.0)
+
+
+class Keep:
+    def __init__(self, reader, save):
+        self.reader, self.save = reader, save
+        self.name, self.external = reader.name, reader.external
+        self.output_version = reader.output_version
+
+    @property
+    def usage(self):
+        return self.reader.usage
+
+    def read(self, view):
+        lines = self.reader.read(view)
+        # A página girada chega como um recorte da página inteira, em outro giro.
+        if view.box is None:
+            self.save(view.page, list(lines))
+        elif isinstance(view, RegionView) and view.box == WHOLE:
+            self.save(
+                view.page,
+                [
+                    Chunk.make(
+                        view.page,
+                        view.to_page(c.bbox),
+                        c.source,
+                        c.text,
+                        confidence=c.confidence,
+                        turn=(view.turn + c.turn) % 360,
+                    )
+                    for c in lines
+                ],
+            )
+        return lines
+```
+
+`save` recebe a página e as linhas nas coordenadas da página inteira. O
+recorte de uma linha, com `reread="region"`, não é guardado: ele não é a
+página. Guarde só o que veio de um leitor pago: `Keep` vale para qualquer um.
+
+### Depois da leitura
+
 `Result.chunks` traz as linhas de cada leitor nas coordenadas da página
 inteira, com o giro de cada linha. Guarde as do leitor que custou:
 
@@ -25,7 +78,8 @@ with open("leitura.json", "w") as f:
 ```
 
 Só a linha que ficou no resultado é guardada. A linha do leitor caro que a
-cascata recusou não volta.
+cascata recusou não volta: para guardar tudo o que o leitor leu, guarde
+durante a leitura.
 
 ## Reler
 
@@ -51,8 +105,14 @@ result = process("autos.pdf", policy="evidence", strong=stored)
 - **`output_version`** entra na chave do cache. Outra leitura guardada com o
   mesmo nome precisa de outra versão.
 - **`lookup`** recebe a `Page`. `Page.doc_id` e `Page.index` a identificam.
-  Quando não há linhas, ele devolve `None`, e a cascata segue para o leitor
-  seguinte.
+  Quando não há linhas, ele devolve `None`. Na cascata barata, como em
+  `cheap=[stored, "ppocr"]`, o leitor seguinte lê a página. Como leitor caro,
+  a página fica com a leitura barata.
+
+!!! warning "A falta de linhas também vai para o cache"
+    Com `cache=`, a página sem linhas guardadas fica no cache como uma leitura
+    vazia. Quando as linhas dela forem guardadas depois, mude a
+    `output_version`, ou elas não aparecem.
 
 A página pode chegar ao leitor caro num recorte, com `reread="region"`, ou
 girada, quando a leitura barata a leu de lado. O `StoredRead` leva as linhas a

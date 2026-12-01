@@ -2780,11 +2780,17 @@ def test_a_stored_reading_serves_a_turned_page_as_the_reader_did(reread, turn):
 
     assert kept
     assert vlm.calls == 1, "a leitura guardada não chama o leitor"
-    assert [(c.text, c.turn) for c in again] == [(c.text, c.turn) for c in kept]
-    for a, b in zip(again, kept, strict=True):
-        assert (a.bbox.x0, a.bbox.y0, a.bbox.x1, a.bbox.y1) == pytest.approx(
-            (b.bbox.x0, b.bbox.y0, b.bbox.x1, b.bbox.y1), abs=1e-6
-        )
+    assert again == kept, "o mesmo id, a mesma caixa, o mesmo giro"
+
+
+def test_a_stored_reading_first_in_the_cascade_leaves_the_unstored_page_to_the_next_reader():
+    """Sem linhas guardadas para a página, o leitor seguinte da cascata barata a lê."""
+    ocr = FakeOCR()
+    stored = StoredRead("guardado", "1", lambda page: None)
+    result = process(make_scanned_pdf(pixels=(600, 800)), policy="all_cheap", cheap=[stored, ocr])
+
+    assert ocr.calls == 1
+    assert {c.source for c in result.chunks} == {ocr.name}
 
 
 def test_the_time_cap_leaves_the_pages_it_reaches_with_the_cheap_read(scanned_doc):
