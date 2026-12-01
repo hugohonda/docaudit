@@ -431,16 +431,16 @@ def _read_cascade(
     outra família. Com `"always"`, a camada é lida como está.
 
     Um leitor que devolve texto sem ter pedido os pixels, que é o caso da
-    camada de texto, deixa sem ler os rasters de `page.unread`. O leitor
-    seguinte que devolve algo lê o recorte de cada raster com a folga de `RASTER_MARGIN`, e
-    ficam as linhas cujo centro cai no raster, menos as que caem em algo já
-    lido: o rodapé carimbado sobre uma digitalização já veio da camada de
-    texto. A linha da camada escrita em diagonal não conta como lida
-    (`_straight`). Cada uma dessas linhas diz em `region` de qual raster veio, e
-    entra na ordem de leitura no lugar do raster (`_in_place`). O recorte, e
-    não a página inteira, porque o custo do PP-OCR é por linha reconhecida. É
-    assim que a folha digitalizada com o rodapé do PJe carimbado por cima tem o
-    corpo lido.
+    camada de texto, deixa sem ler os rasters de `page.unread`. O primeiro
+    leitor seguinte que devolve linhas lê o recorte de cada raster com a folga
+    de `RASTER_MARGIN`, e ficam as linhas cujo centro cai no raster, menos as
+    que caem em algo já lido: o rodapé carimbado sobre uma digitalização já
+    veio da camada de texto. A linha da camada escrita em diagonal não conta
+    como lida (`_straight`). Cada uma dessas linhas diz em `region` de qual
+    raster veio, e entra na ordem de leitura no lugar do raster (`_in_place`).
+    O recorte, e não a página inteira, porque o custo do PP-OCR é por linha
+    reconhecida. É assim que a folha digitalizada com o rodapé do PJe
+    carimbado por cima tem o corpo lido.
 
     Um leitor que falha numa página (`RuntimeError`) é como um que volta de
     mãos vazias: a cascata passa ao seguinte, e a falha é contada e avisada.
@@ -470,19 +470,22 @@ def _read_cascade(
         rasters = [(i, b) for i, b in enumerate(view.page.unread) if b.area >= min_raster]
         if rendered or not rasters:
             return _Cascade(chunks, hit, 0, failed, unread=chunks.unread)
+        straight = _straight(view, chunks)
+        filler_unread: tuple[BBox, ...] = ()
         for filler in readers[position + 1 :]:
             try:
-                extra = _from_rasters(view, filler, cache, _straight(view, chunks), rasters)
+                extra = _from_rasters(view, filler, cache, straight, rasters)
             except RuntimeError as exc:
                 failed.append(_warn_failure(filler, view.page, exc))
                 continue
             if not extra:
-                # Como na cascata da página: o leitor que não leu nada pode ter detectado tinta.
-                unread = extra.unread or unread
+                filler_unread = extra.unread or filler_unread
                 continue
             lines = _in_place(chunks, extra, view.page.unread)
             return _Cascade(lines, hit, 1, failed, unread=extra.unread)
-        return _Cascade(chunks, hit, 0, failed, lost=bool(failed), unread=unread or chunks.unread)
+        return _Cascade(
+            chunks, hit, 0, failed, lost=bool(failed), unread=filler_unread or chunks.unread
+        )
     return _Cascade([], False, 0, failed, unread=unread)
 
 
