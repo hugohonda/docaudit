@@ -50,11 +50,10 @@ leitura já paga. Ela serve a quatro coisas:
   pixels não confirmaram, entra no resultado. Ela fica com `source`
   igual a `text_layer`, no lugar das linhas dos pixels no mesmo lugar da
   página. Cada linha trocada vai para `Result.others`, com `replaced`.
-- **Tarja e folha.** A [tarja](../glossary.md#tarja) e o carimbo de folha que o tribunal desenha à
-  vista por cima da digitalização são texto exato. Entram da mesma forma,
-  no lugar das linhas dos pixels. Valem só os formatos de `stamps=` e
-  `folhas=`: por padrão, nenhuma tarja e a folha `fls. N`
-  ([Tarja e folha de outro sistema](../recipes/stamps.md)).
+- **Tarja, diário e folha.** A [tarja](../glossary.md#tarja), o cabeçalho de diário e o carimbo
+  de folha que o sistema desenha à vista por cima da digitalização são texto exato. Entram da
+  mesma forma, no lugar das linhas dos pixels
+  ([As estruturas da camada](#as-estruturas-da-camada)).
 - **Valor em reais.** Um valor em reais não tem dígito verificador. Quando
   a linha da camada no mesmo lugar lê outro número, ela vai para
   `Result.others`, com `check` e `value`. Isso só aponta a diferença: não
@@ -110,6 +109,31 @@ primeira linha da camada cujo topo fica abaixo do topo do raster. Numa
 digitalização inteira com o rodapé carimbado por cima, o corpo vem antes
 do rodapé. Numa página nato-digital com uma figura no meio, a figura fica
 entre o texto de cima e o de baixo.
+
+## As estruturas da camada
+
+A tarja e o cabeçalho de diário são texto do arquivo. Antes de qualquer
+leitor, `process()` lê a camada de texto de cada página, uma vez, e tira dela:
+
+- **`Page.stamp`**, nos formatos de `stamps=`. Cada formato declara as partes
+  da tarja. Vale um casamento de cada parte, com as linhas vizinhas no desenho
+  da página, em qualquer ordem. Entre duas tarjas, vale a desenhada por último:
+  o sistema carimba a página ao juntá-la, depois do que ela já trazia.
+- **`Page.gazette`**, nos formatos de `gazettes=`.
+- **As linhas** da tarja, do diário e do carimbo de folha. Na página lida por
+  pixels, elas entram no lugar das linhas dos pixels, e cada linha trocada vai
+  para `Result.others`, com `replaced`.
+
+Valem as linhas em que a leitura confia. Na digitalização com camada de OCR
+sob `trust_layer="visible"`, só as desenhadas à vista: a camada oculta veio de
+um OCR desconhecido. Nas outras páginas, todas as da camada. Sem `stamps=` e
+sem `gazettes=`, nenhum dos dois é procurado
+([Tarja e folha de outro sistema](../recipes/stamps.md)).
+
+Por sair daqui, a tarja não muda com o leitor que leu o corpo, com a escalada
+nem com a ordem do layout. A folha (`Page.folha`) depende ainda do
+[elemento fixo](#os-elementos-fixos-da-pagina), que compara as páginas do
+documento.
 
 ## Ordem de leitura por layout
 

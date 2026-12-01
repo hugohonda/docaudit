@@ -25,7 +25,6 @@ from docaudit.policies import (
     AMOUNT_BRL,
     CPF,
     ESAJ_STAMP,
-    ESAJ_STAMP_CONFERENCE_FIRST,
     GAZETTE_FORMATS,
     Check,
     EvidenceRouter,
@@ -1223,8 +1222,8 @@ def _strip(process_number: str, code: str, *, signer: str = "FULANO DE TAL") -> 
 
 
 _OWN = "9000705-10.2024.8.26.0354"
-_ESAJ = ["e-saj", "e-saj-conferencia-antes"]
-_ESAJ_FORMATS = (ESAJ_STAMP, ESAJ_STAMP_CONFERENCE_FIRST)
+_ESAJ = ["e-saj"]
+_ESAJ_FORMATS = (ESAJ_STAMP,)
 
 
 def test_a_gazette_page_carries_its_edition_and_a_cited_gazette_does_not():
@@ -3665,3 +3664,181 @@ def test_a_stamp_split_by_other_layer_lines_in_reading_order_matches_in_drawing_
     }  # o tribunal desenha a conferência antes
     (stamp,) = stamps_of({0: lines}, _ESAJ_FORMATS, drawn=lambda _: drawn).values()
     assert (stamp.code, stamp.process) == ("AbCd1234", _OWN)
+
+
+def _ids(result) -> set[str]:
+    return {c.id for c in result.chunks}
+
+
+def test_the_stamp_is_the_same_under_the_layer_the_cheap_reader_and_the_costly_reader():
+    """A tarja é texto do arquivo: sai igual seja quem for que leu o corpo, e as linhas dela
+    estão no resultado."""
+    strip = _strip(_OWN, "AbCd1234")
+    doc = make_scanned_pdf(stamped=strip)
+    pixels = _OverLayer({strip[0]: "Este documento e copla", strip[1]: "Para confenr 9000705-1O"})
+    by_layer = process(doc, policy="all_cheap", cheap=["text_layer"], stamps=_ESAJ)
+    by_cheap = process(doc, policy="all_cheap", cheap=[pixels], stamps=_ESAJ)
+    by_strong = process(doc, policy="all_strong", cheap=["text_layer"], strong=pixels, stamps=_ESAJ)
+    stamps = [r.pages[0].stamp for r in (by_layer, by_cheap, by_strong)]
+    assert stamps[0] is not None
+    assert stamps[0] == stamps[1] == stamps[2]
+    for result in (by_layer, by_cheap, by_strong):
+        assert set(stamps[0].chunk_ids) <= _ids(result)
+
+
+def test_the_page_with_two_stamps_keeps_the_stamp_of_the_case_under_any_reader():
+    """Na página copiada de outro processo, a tarja desenhada por último é a do processo, na
+    leitura pela camada e na leitura por pixels."""
+    origin = _strip("9166825-29.2024.8.26.0100", "ZzZz9999", signer="BELTRANO")
+    own_sign, own_conf = _strip(_OWN, "EfGh5678")
+    doc = make_scanned_pdf(stamped=[*origin, own_conf, own_sign])
+    for cheap in (["text_layer"], [_OverLayer({})]):
+        (page,) = process(doc, policy="all_cheap", cheap=cheap, stamps=_ESAJ).pages
+        assert page.stamp is not None
+        assert (page.stamp.format, page.stamp.code, page.stamp.process) == (
+            "e-saj",
+            "EfGh5678",
+            _OWN,
+        )
+
+
+def test_a_body_line_drawn_between_the_two_lines_is_not_a_stamp():
+    """As partes da tarja são vizinhas no desenho: uma linha do corpo entre elas a desfaz."""
+    sign, conf = _strip(_OWN, "AbCd1234")
+    doc = make_pdf(_stamped(sign, "Excelentissimo Senhor Doutor Juiz", conf))
+    (page,) = process(doc, policy="all_cheap", cheap=["text_layer"], stamps=_ESAJ).pages
+    assert page.stamp is None
+
+
+def test_a_stamp_only_in_the_hidden_layer_of_a_scan_is_not_text_of_the_file():
+    """Na digitalização, a tarja que só a camada oculta de OCR traz não é texto do arquivo: ela
+    só vale quando quem chama confia na camada inteira."""
+    doc = make_scanned_pdf(list(_strip(_OWN, "AbCd1234")))
+    (seen,) = process(doc, policy="all_cheap", cheap=[_OverLayer({})], stamps=_ESAJ).pages
+    assert seen.substrate.value == "searchable_scan"
+    assert seen.stamp is None
+    (trusted,) = process(
+        doc, policy="all_cheap", cheap=["text_layer"], stamps=_ESAJ, trust_layer="always"
+    ).pages
+    assert trusted.stamp is not None
+    assert trusted.stamp.code == "AbCd1234"
+
+
+def test_a_page_with_no_layer_has_no_stamp():
+    """A página só de imagem não tem camada: a tarja dela está só nos pixels."""
+    doc = make_scanned_pdf()
+    (page,) = process(doc, policy="all_cheap", cheap=[_OverLayer({})], stamps=_ESAJ).pages
+    assert page.substrate.value == "image_only"
+    assert page.stamp is None
+
+
+def test_a_single_pattern_format_still_matches_across_lines():
+    """O formato de uma expressão só casa a tarja de mais de uma linha, na ordem do arquivo."""
+    mine = StampFormat(
+        "meu", re.compile(r"Assinado por (?P<signer>\w+)\s+Documento (?P<code>\d{6})")
+    )
+    doc = make_pdf(_stamped("Peca", "Assinado por FULANO", "Documento 123456"))
+    (page,) = process(doc, policy="all_cheap", cheap=["text_layer"], stamps=[mine]).pages
+    assert page.stamp is not None
+    assert (page.stamp.code, page.stamp.signer, len(page.stamp.chunk_ids)) == (
+        "123456",
+        "FULANO",
+        2,
+    )
+
+
+def test_a_format_names_the_code_once_and_no_group_in_two_parts():
+    with pytest.raises(ValueError, match="code"):
+        StampFormat("x", (re.compile(r"A (?P<code>\d+)"), re.compile(r"B (?P<code>\d+)")))
+    with pytest.raises(ValueError, match="mais de uma parte"):
+        StampFormat(
+            "x",
+            (re.compile(r"A (?P<code>\d+) (?P<signer>\w+)"), re.compile(r"B (?P<signer>\w+)")),
+        )
+
+
+def test_the_name_of_the_esaj_stamp_in_the_other_order_is_refused():
+    """A tarja do e-SAJ tem um formato só, que lê as duas ordens."""
+    doc = make_pdf(_stamped("Peca", *_strip(_OWN, "AbCd1234")))
+    with pytest.raises(ValueError, match="desconhecido"):
+        process(doc, policy="all_cheap", cheap=["text_layer"], stamps=["e-saj-conferencia-antes"])
+
+
+def test_the_layer_of_a_page_is_read_once(monkeypatch):
+    """A camada é lida uma vez por página, para a tarja, a leitura e a releitura pela camada."""
+    from docaudit import pdf
+
+    reads: list[int] = []
+    original = pdf.drawn_lines_of
+
+    def counted(document, index):
+        reads.append(index)
+        return original(document, index)
+
+    monkeypatch.setattr(pdf, "drawn_lines_of", counted)
+    strip = _strip(_OWN, "AbCd1234")
+    scan = make_scanned_pdf(["CPF 111.444.777-35", "Total R$ 1.234,56"], stamped=strip)
+    pixels = _OverLayer({"CPF 111.444.777-35": "CPF 111.444.777-85"})
+    process(scan, policy="evidence", cheap=[pixels], strong=pixels, stamps=_ESAJ)
+    assert reads == [0]
+    reads.clear()
+    born = make_pdf(_stamped("Peca", *strip), _stamped("Pagina dois", *strip))
+    process(born, policy="all_cheap", cheap=["text_layer"], stamps=_ESAJ)
+    assert sorted(reads) == [0, 1]
+
+
+def test_the_gazette_does_not_depend_on_the_reader():
+    """O cabeçalho de diário à vista sobre a digitalização sai igual pela camada e pelos pixels."""
+    header = (
+        "Disponibilizacao: quinta-feira, 17 de agosto de 2017 Diario da Justica Eletronico - "
+        "Caderno Editais e Leiloes Sao Paulo, Ano X - Edicao 2412 138"
+    )
+    doc = make_scanned_pdf(stamped=[header])
+    found = [
+        process(doc, policy="all_cheap", cheap=cheap, gazettes=["dje-sp"]).pages[0].gazette
+        for cheap in (["text_layer"], [_OverLayer({header: "Dispomblizacao 17 de agosto"})])
+    ]
+    assert found[0] is not None
+    assert found[0].edition == "2412"
+    assert found[0] == found[1]
+
+
+def test_a_stamp_whose_two_parts_come_in_one_line_is_a_stamp():
+    """A camada pode trazer a tarja inteira numa linha só, e duas tarjas na mesma linha: vale a
+    que vem por último no texto."""
+    (page,) = load_pages(make_pdf(_stamped("Copia")))
+    box = BBox(x0=0.95, y0=0.1, x1=0.99, y1=0.9)
+    origin = " ".join(_strip("9166825-29.2024.8.26.0100", "ZzZz9999", signer="BELTRANO"))
+    own = " ".join(_strip(_OWN, "EfGh5678"))
+    one = [Chunk.make(page, box, "text_layer", own, reading_order=0)]
+    (stamp,) = stamps_of({0: one}, _ESAJ_FORMATS).values()
+    assert (stamp.code, stamp.signer, stamp.chunk_ids) == (
+        "EfGh5678",
+        "FULANO DE TAL",
+        (one[0].id,),
+    )
+    both = [Chunk.make(page, box, "text_layer", f"{origin} {own}", reading_order=0)]
+    (stamp,) = stamps_of({0: both}, _ESAJ_FORMATS).values()
+    assert (stamp.code, stamp.process, stamp.signer) == ("EfGh5678", _OWN, "FULANO DE TAL")
+
+
+def test_the_stamp_of_a_scan_read_by_its_layer_survives_the_costly_reader():
+    """Com `trust_layer="always"`, a digitalização é lida pela camada. O leitor caro que relê a
+    página inteira troca as linhas dela, e a tarja da camada fica, com as suas linhas."""
+    strip = _strip(_OWN, "AbCd1234")
+    doc = make_scanned_pdf(["CPF 111.444.777-85", *strip])
+    costly = _OverLayer({strip[0]: "Este documento e copla", strip[1]: "Para confenr 9000705-1O"})
+    result = process(
+        doc,
+        policy="evidence",
+        cheap=["text_layer"],
+        strong=costly,
+        trust_layer="always",
+        stamps=_ESAJ,
+    )
+    (page,) = result.pages
+    assert result.decisions[0].tier is Tier.STRONG
+    assert page.stamp is not None
+    assert (page.stamp.code, page.stamp.process) == ("AbCd1234", _OWN)
+    assert set(page.stamp.chunk_ids) <= _ids(result)
+    assert not [c for c in result.chunks if "confenr" in c.text]

@@ -71,7 +71,7 @@ lock do PDF, como o Tesseract. Com que leitor isso vale a pena está em
 `gazettes=` aceita os nomes de `GAZETTE_FORMATS`: `dje-sp`, `municipal-ano-edicao`
 e `municipal-ano-numero`.
 
-`stamps=` aceita os nomes de `STAMP_FORMATS`: `e-saj`, `e-saj-conferencia-antes`,
+`stamps=` aceita os nomes de `STAMP_FORMATS`: `e-saj`,
 `pje`, `projudi-pr`, `projudi-go` e `eproc`. `folhas=` aceita os nomes de `FOLHA_FORMATS`: `folha`
 e `pagina-projudi`. Uma forma de folha própria traz o número no grupo
 `number`. Como declarar a tarja de outro sistema está na receita

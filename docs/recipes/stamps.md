@@ -13,7 +13,7 @@ from docaudit import process
 
 result = process(
     "autos.pdf",
-    stamps=["e-saj", "e-saj-conferencia-antes", "pje", "projudi-pr", "projudi-go", "eproc"],
+    stamps=["e-saj", "pje", "projudi-pr", "projudi-go", "eproc"],
     folhas=["folha", "pagina-projudi"],
 )
 for page in result.pages:
@@ -25,17 +25,19 @@ for piece in result.pieces():
 | nome | sistema | o que vira `code` |
 |---|---|---|
 | `e-saj` | e-SAJ, de São Paulo e de outros tribunais | o código de conferência |
-| `e-saj-conferencia-antes` | e-SAJ, com a conferência antes da assinatura | o código de conferência |
 | `pje` | PJe | o número do documento |
 | `projudi-pr` | Projudi do TJPR | o identificador da validação |
 | `projudi-go` | Projudi do TJGO | o código de localização |
 | `eproc` | eproc | o evento e o anexo |
 
-O sistema desenha a linha da conferência do e-SAJ antes da linha da
-assinatura, e a página relida por pixels pode trazê-las nessa ordem. Por isso
-a tarja do e-SAJ tem duas formas, e quem lista os formatos pede as duas.
+A tarja é lida da camada de texto da página, antes de qualquer leitor: ela
+sai igual na página lida pela camada, pelo leitor barato ou pelo leitor caro.
+Na digitalização com camada de OCR, vale só a tarja desenhada à vista, que é
+texto do arquivo. A que existe só na camada oculta vem de um OCR de terceiros,
+e só conta com `trust_layer="always"`. Na página só de imagem, a tarja está
+só nos pixels, e `Page.stamp` fica `None`.
 
-Fora as duas do e-SAJ, os formatos são pontos de partida: confira-os nos seus autos
+Fora o do e-SAJ, os formatos são pontos de partida: confira-os nos seus autos
 antes de confiar neles. `pagina-projudi` lê a página do processo no pé do
 Projudi. No eproc, a `Página` do rodapé é a do anexo, e ela não é folha.
 
@@ -64,6 +66,23 @@ PAGE_NUMBER = Check("pagina", re.compile(r"Folha (?P<number>\d+)"), lambda _: Tr
 
 result = process("autos.pdf", stamps=[MY_STAMP], folhas=[PAGE_NUMBER])
 ```
+
+Uma tarja cujas partes o sistema desenha em linhas separadas, em qualquer
+ordem, declara as partes numa tupla. A tarja vale quando cada parte casa e as
+linhas delas são vizinhas no desenho da página:
+
+```python
+TWO_LINES = StampFormat(
+    "duas-linhas",
+    (
+        re.compile(r"Assinado por (?P<signer>[^,]+), em (?P<date>\d{2}/\d{2}/\d{4})"),
+        re.compile(r"Confira o documento (?P<code>\d+)"),
+    ),
+    process_check=None,
+)
+```
+
+O grupo `code` fica numa parte só, e nenhum grupo se repete entre as partes.
 
 `process_check` confere o número do processo que a tarja traz, pelo dígito do padrão do
 Conselho Nacional de Justiça (CNJ). Uma tarja cujo número não confere não é tratada como tarja. Passe `None`

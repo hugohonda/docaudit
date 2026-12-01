@@ -15,6 +15,7 @@ from __future__ import annotations
 import datetime
 import re
 import unicodedata
+from collections import Counter
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Protocol, runtime_checkable
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
@@ -1553,17 +1554,22 @@ DEFAULT_CHECKS: tuple[FailsCheck, ...] = tuple(
 class StampFormat:
     r"""A tarja que um sistema de processo eletrônico imprime em cada página de uma peça.
 
-    `pattern` casa a tarja inteira nas linhas da camada de texto, unidas por
-    quebra de linha na ordem do arquivo, e nomeia o que ela traz: `code`, o
-    id da peça, sempre; e, quando a tarja os imprime, `process`, `signer`,
-    `date`, `time` e `protocol`. `date_format` e `time_format` leem a data e
-    a hora, no formato de `datetime.strptime`. `tz`, um nome da base IANA
-    como `America/Sao_Paulo`, dá fuso a `Stamp.at`; sem ele, a hora fica
-    como impressa, sem fuso, porque a tarja não diz o tribunal.
-    `process_check` confere o número do processo, o dígito do CNJ por
-    omissão; a tarja que não passa não é tarja, como a de data que não
-    existe. `process(stamps=)` recebe o formato ou o nome dele em
-    `STAMP_FORMATS`:
+    `pattern` é uma expressão, ou uma tupla delas: as partes da tarja. Cada
+    parte casa nas linhas da camada de texto, unidas por quebra de linha na
+    ordem do arquivo. A tarja vale quando há um casamento de cada parte e as
+    linhas deles são vizinhas no desenho da página, em qualquer ordem das
+    partes: o sistema que desenha a conferência antes da assinatura imprime
+    a mesma tarja.
+
+    As partes nomeiam o que a tarja traz: `code`, o id da peça, sempre, numa
+    parte só; e, quando a tarja os imprime, `process`, `signer`, `date`,
+    `time` e `protocol`. `date_format` e `time_format` leem a data e a hora,
+    no formato de `datetime.strptime`. `tz`, um nome da base IANA como
+    `America/Sao_Paulo`, dá fuso a `Stamp.at`; sem ele, a hora fica como
+    impressa, sem fuso, porque a tarja não diz o tribunal. `process_check`
+    confere o número do processo, o dígito do CNJ por omissão; a tarja que
+    não passa não é tarja, como a de data que não existe.
+    `process(stamps=)` recebe o formato ou o nome dele em `STAMP_FORMATS`:
 
     ```python
     MEU = StampFormat("meu-sistema", re.compile(r"Documento (?P<code>\d{12})"))
@@ -1572,21 +1578,30 @@ class StampFormat:
     """
 
     name: str
-    pattern: re.Pattern[str]
+    pattern: re.Pattern[str] | tuple[re.Pattern[str], ...]
     date_format: str = "%d/%m/%Y"
     time_format: str = "%H:%M"
     process_check: Check | None = CNJ
     tz: str | None = None
 
     def __post_init__(self) -> None:
-        """Recusa o formato sem o grupo `code`, e o fuso que a base IANA não conhece."""
-        if "code" not in self.pattern.groupindex:
-            raise ValueError(f"a tarja {self.name!r} precisa do grupo `code`")
+        """Recusa o formato sem `code`, com um grupo em duas partes, ou com fuso desconhecido."""
+        named = Counter(group for part in self.parts for group in part.groupindex)
+        if named["code"] != 1:
+            raise ValueError(f"a tarja {self.name!r} precisa do grupo `code`, numa parte só")
+        repeated = sorted(group for group, count in named.items() if count > 1)
+        if repeated:
+            raise ValueError(f"a tarja {self.name!r} nomeia {repeated} em mais de uma parte")
         if self.tz is not None:
             try:
                 ZoneInfo(self.tz)
             except ZoneInfoNotFoundError as exc:
                 raise ValueError(f"a tarja {self.name!r}: fuso desconhecido {self.tz!r}") from exc
+
+    @property
+    def parts(self) -> tuple[re.Pattern[str], ...]:
+        """As partes da tarja: `pattern`, sempre como tupla."""
+        return self.pattern if isinstance(self.pattern, tuple) else (self.pattern,)
 
 
 _CNJ_PRINTED = r"\d{7}-\d{2}\.\d{4}\.\d\.\d{2}\.\d{4}"
@@ -1603,28 +1618,16 @@ _ESAJ_CONFERENCE = (
     r"(?P<code>[0-9A-Za-z]{6,12})\b"
 )
 ESAJ_STAMP = StampFormat(
-    "e-saj", re.compile(r"(?i)" + _ESAJ_SIGNED + r"\s*\.?\s*" + _ESAJ_CONFERENCE)
+    "e-saj", (re.compile(r"(?i)" + _ESAJ_SIGNED), re.compile(r"(?i)" + _ESAJ_CONFERENCE))
 )
-"""A tarja do e-SAJ inteira, nas suas duas formas: a peça protocolada e o ato liberado nos autos.
+"""A tarja do e-SAJ: a peça protocolada e o ato liberado nos autos.
 
-A tarja vertical chega em duas linhas, a da assinatura e a da conferência,
-e a expressão casa sobre as linhas unidas por quebra de linha. A tarja com
-dois signatários não tem o ponto antes de `Para conferir`.
+Tem duas partes, a assinatura e a conferência, que a tarja vertical traz uma
+em cada linha. O sistema desenha as duas em qualquer ordem.
 
 Ponto de partida, como `PJE_STAMP`: confira nos seus documentos.
 """
 
-
-ESAJ_STAMP_CONFERENCE_FIRST = StampFormat(
-    "e-saj-conferencia-antes",
-    re.compile(
-        r"(?i)"
-        + _ESAJ_CONFERENCE
-        + r"\.?\s*(?:Este\s+documento\s+[ée]\s+c[óo]pia\s+do\s+original,?\s*)?"
-        + _ESAJ_SIGNED
-    ),
-)
-"""A tarja do e-SAJ com a conferência antes da assinatura, também na página relida por pixels."""
 
 PJE_STAMP = StampFormat(
     "pje",
@@ -1680,7 +1683,6 @@ STAMP_FORMATS: dict[str, StampFormat] = {
     f.name: f
     for f in (
         ESAJ_STAMP,
-        ESAJ_STAMP_CONFERENCE_FIRST,
         PJE_STAMP,
         PROJUDI_PR_STAMP,
         PROJUDI_GO_STAMP,

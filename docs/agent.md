@@ -85,7 +85,7 @@ Duas vistas do mesmo resultado reduzem o que vai ao modelo:
 ```python
 from docaudit import process
 
-result = process("autos.pdf", stamps=["e-saj", "e-saj-conferencia-antes"])
+result = process("autos.pdf", stamps=["e-saj"])
 for piece in result.pieces():
     lines = [c for c in result.chunks if c.page in piece.pages]
     print(piece.code, piece.pages, len(lines))
