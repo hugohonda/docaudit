@@ -10,17 +10,13 @@ Antes da 1.0.0, a API pode mudar numa versão menor.
 
 ### Corrigido
 
-- `stamps_of` casa a tarja na ordem de desenho quando nenhuma casa na ordem de leitura: na página relida
-  pelo leitor caro, outras linhas da camada podem cair entre as duas linhas da tarja.
 - `ESAJ_STAMP_CONFERENCE_FIRST` (`"e-saj-conferencia-antes"`, em `DEFAULT_STAMPS`): a tarja do e-SAJ com a
-  linha da conferência antes da assinatura é tarja. Chega assim na própria página e na página relida
-  por pixels, cuja ordem de leitura pode pôr a segunda coluna da tarja vertical antes da primeira; a
-  página ficava sem `Page.stamp`.
-- A tarja à vista na camada de texto entra no lugar da leitura dos pixels em qualquer página lida por
-  pixels, e não só na digitalização com camada de OCR. Na folha digitalizada com a tarja em texto à
-  vista, o leitor que lê a página inteira, como o leitor caro na escalada, lia a tarja também; duas
-  tarjas sobrepostas viravam uma linha misturada, e a página ficava sem `Page.stamp` e sem o número do
-  processo.
+  conferência antes da assinatura é tarja. Quem passa `stamps=["e-saj"]` precisa pedir as duas.
+- `stamps_of` casa a tarja na ordem de desenho quando nenhuma casa na de leitura: na página relida pelo
+  leitor caro, outras linhas da camada caem entre as duas da tarja. A ordem de desenho de cada página
+  é lida do PDF uma vez só.
+- A tarja à vista na camada entra no lugar da leitura por pixels em qualquer página lida por pixels, e
+  não só na digitalização com camada de OCR: a página relida pelo leitor caro ficava sem `Page.stamp`.
 
 ## [0.1.0.dev4] - 2026-11-27
 

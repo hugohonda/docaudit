@@ -3537,7 +3537,11 @@ def test_a_stamp_split_by_other_layer_lines_in_reading_order_matches_in_drawing_
         ),
         Chunk.make(page, box, "text_layer", sign, reading_order=2),
     ]
-    assert stamps_of({0: lines}) == {}, "na ordem de leitura a linha do corpo separa a tarja"
-    drawn = {lines[1].id: 0, lines[2].id: 1, lines[0].id: 2}
+    assert stamps_of({0: lines}) == {}, "nas duas ordens de leitura a linha do corpo separa a tarja"
+    drawn = {
+        lines[1].id: 0,
+        lines[0].id: 1,
+        lines[2].id: 2,
+    }  # o tribunal desenha a conferência antes
     (stamp,) = stamps_of({0: lines}, drawn=lambda _: drawn).values()
     assert (stamp.code, stamp.process) == ("AbCd1234", _OWN)
