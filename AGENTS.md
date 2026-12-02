@@ -17,16 +17,17 @@ classifica as peças do auto: isso é de quem a chama.
 src/docaudit/
   types.py        dados e contratos (Protocols)
   pdf.py          pypdfium2: substrato, caixas de texto, renderização, PageView
-  process.py      process(), a cascata barata e a leitura cara
-  policies.py     as políticas de triagem
+  process.py      process(), as estruturas da camada, a cascata barata e a leitura cara
+  policies.py     as políticas de triagem, as verificações e os formatos de tarja, folha e diário
   registry.py     resolução de backend por entry point
   session.py      Document e Doubt: a superfície para um agente
   visualize.py    a imagem da página com a caixa de cada linha na cor do leitor
   cache.py        ModelCallCache
-  backends/       textlayer, tesseract, ppocr, vlm, layout
+  backends/       textlayer, tesseract, ppocr, vlm, layout, stored
 tests/
   unit/ contracts/ integration/ real/
   support/        suíte de contrato e construtores de PDF (não distribuída)
+bench/            measure.py e compare.py: o process() antes e depois de uma mudança
 docs/             MkDocs; a referência sai das docstrings
 ```
 
@@ -47,7 +48,8 @@ A CI chama as mesmas receitas. Em PR, um job só, `ci-ok`, roda `just ci`. O
 `ci-completo` roda `just test` em 3.12, 3.13 e macOS e `just integration`,
 com o rótulo `ci:completo` no PR, por acionamento manual e toda segunda;
 peça-o no PR que mexe em dependência, leitura de PDF, leitor ou versão do
-Python. O push na main não roda CI.
+Python. O push na main não roda CI. O `docs.yml` publica o site a cada tag
+`v*`, e à mão.
 
 ## Idioma
 
@@ -70,6 +72,8 @@ Python. O push na main não roda CI.
 - Número medido não vai para docstring nem para `docs/`. Ali ficam a regra e o porquê:
   o número envelhece e ninguém o revisa.
 - Não cite o que quem instala o pacote não consegue abrir. A substância fica, a citação sai.
+- Não cite o dado medido: nem o arquivo, nem a origem dele, nem quem usa a biblioteca. Vale para
+  código, docs, commit e PR.
 
 ## O que entra no código
 
@@ -116,7 +120,8 @@ Python. O push na main não roda CI.
 
 - O núcleo instala com pydantic, pypdfium2 e pillow. Nada
   mais entra nele sem que o caminho principal quebre sem ele.
-- Cada backend é um extra, e o nome do extra coincide com o nome registrado.
+- Cada leitor é um extra, e o nome do extra coincide com o nome registrado.
+  `layout` e `mojibake` são extras sem leitor registrado.
   Um motor alternativo de um backend é um extra com o nome do motor
   (`openvino`). O `onnxruntime-gpu` não vira extra: ele e o `onnxruntime`
   ocupam o mesmo módulo, e quem usa GPU troca um pelo outro.

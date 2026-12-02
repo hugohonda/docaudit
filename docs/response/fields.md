@@ -175,6 +175,7 @@ A [entidade](../glossary.md#entidade) é um valor achado por uma verificação.
 | `span` | com `process(spans=True)`, o começo e o fim do valor no texto das linhas de `chunk_ids` unidas por quebra de linha; `null` por padrão |
 | `printed` | num valor `failed`, quem mostra que o erro é do documento; `null` quando o erro pode ser de leitura |
 | `alike` | num valor `failed`, se a falha é a troca que leitores de famílias diferentes fazem igual, como o ponto no lugar da vírgula decimal: reler não a conserta |
+| `from_replaced` | o leitor de uma linha substituída, quando o valor veio dela e não está no texto das linhas de `chunk_ids`; `null` quando o valor está no texto. Ver [O valor que só a linha substituída trazia](../concepts/provenance.md#o-valor-que-so-a-linha-substituida-trazia) |
 | `also_read_by` | os outros leitores que leram o mesmo valor no mesmo lugar; vazio quando só o leitor da linha o leu ali. Ver [A ocorrência de um valor](../concepts/provenance.md#a-ocorrencia-de-um-valor-e-o-que-a-sustenta) |
 
 `Entity.key` é uma propriedade, calculada de `value` e fora do JSON: o valor só
@@ -390,6 +391,7 @@ leram cada linha. As páginas lidas estão em `Result.pages`.
 | `entities` | os nomes das verificações de `Result.entities`, na ordem |
 | `stamps` | os nomes dos formatos de tarja procurados, na ordem |
 | `folhas` | os nomes das formas de folha procuradas, na ordem |
+| `gazettes` | os nomes dos formatos de cabeçalho de diário procurados |
 | `spans` | se `Entity.span` foi pedido |
 | `min_raster_fraction` | o argumento de mesmo nome de `process()` |
 | `versions` | o `output_version` de cada leitor que leu alguma linha do resultado, pelo nome, e o do detector de layout na chave `layout` |

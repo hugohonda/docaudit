@@ -462,6 +462,19 @@
      "title": "Chunk Ids",
      "type": "array"
     },
+    "from_replaced": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "description": "O leitor de uma linha substituída, quando o valor veio dela e não está no texto das linhas de `chunk_ids`. A linha que saiu trazia este valor, conferido pelo dígito, e a que entrou no lugar não o trouxe. `chunk_ids` aponta a que entrou; a que saiu está em `Result.others`, com `replaced`. `None`: o valor está no texto.",
+     "title": "From Replaced"
+    },
     "id": {
      "default": "",
      "description": "A identidade desta ocorrência: sai do campo, das linhas, da posição nelas e do valor, e é a mesma em toda leitura que dê as mesmas linhas. Vazio só num `Entity` montado à mão.",
