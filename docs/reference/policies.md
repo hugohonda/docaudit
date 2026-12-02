@@ -68,6 +68,10 @@ prioridade.
     options:
       heading_level: 3
 
+::: docaudit.policies.UnreadLines
+    options:
+      heading_level: 3
+
 ::: docaudit.policies.DEFAULT_SIGNALS
     options:
       heading_level: 3
@@ -240,8 +244,6 @@ folha é um `Check` com o número no grupo `number`. `process(stamps=)` e
       heading_level: 3
       show_attribute_values: false
 
-      show_attribute_values: false
-
 ## Formatos de cabeçalho de diário
 
 Um formato de cabeçalho (`GazetteFormat`) diz como achar, na camada de texto,
@@ -270,8 +272,6 @@ aceita o objeto ou o nome dele.
 ::: docaudit.policies.GAZETTE_FORMATS
     options:
       heading_level: 3
-      show_attribute_values: false
-
       show_attribute_values: false
 
 ::: docaudit.policies.date_in_words

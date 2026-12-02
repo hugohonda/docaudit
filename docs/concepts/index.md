@@ -52,8 +52,10 @@ passa pelas mesmas verificações antes de substituir a barata. Ver
 ## Resultado
 
 Sobre as linhas finais, a biblioteca marca os elementos fixos, acha a
-[tarja](../glossary.md#tarja) e a [folha](../glossary.md#folha), refaz a
-ordem por layout quando pedido e extrai as entidades. Cada
+[folha](../glossary.md#folha), refaz a ordem por layout quando pedido e
+extrai as entidades. A [tarja](../glossary.md#tarja) e o cabeçalho de diário
+saem da camada de texto, antes de qualquer leitor
+([As estruturas da camada](cascade.md#as-estruturas-da-camada)). Cada
 [trecho](../glossary.md#trecho) sai com página, caixa, leitor e ordem. Ver
 [Os elementos fixos da página](cascade.md#os-elementos-fixos-da-pagina),
 [Origem e cache](provenance.md) e
