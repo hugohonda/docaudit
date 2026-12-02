@@ -69,7 +69,8 @@ camada é lida como está, e só a evidência no texto encaminha a página.
 
 Um leitor que devolve texto sem pedir os pixels, como a camada de texto,
 deixa sem ler o que está em [`Page.unread`](substrate.md#o-que-nenhuma-camada-leu).
-O leitor seguinte da cascata lê esses rasters:
+Os leitores seguintes da cascata tentam esses rasters, um de cada vez, até
+um devolver linhas:
 
 1. Cada raster ganha uma folga de `RASTER_MARGIN` em volta. O
    [recorte](../glossary.md#recorte)
@@ -83,8 +84,8 @@ O leitor seguinte da cascata lê esses rasters:
    em diagonal não conta como lida: a caixa dela cobre quase a folha, e
    esconderia o corpo da cópia.
 
-`Result.spent.regions_cheap` conta as páginas lidas assim. Se o leitor
-seguinte falha num desses recortes, a página sai com
+`Result.spent.regions_cheap` conta as páginas lidas assim. Se nenhum leitor
+seguinte devolve linhas e um deles falhou, a página sai com
 `RoutingDecision.incomplete`.
 
 O PP-OCR diz também o que detectou e não leu: a linha cuja nota ficou
@@ -122,7 +123,9 @@ leitor, `process()` lê a camada de texto de cada página, uma vez, e tira dela:
 - **`Page.gazette`**, nos formatos de `gazettes=`.
 - **As linhas** da tarja, do diário e do carimbo de folha. Na página lida por
   pixels, elas entram no lugar das linhas dos pixels, e cada linha trocada vai
-  para `Result.others`, com `replaced`.
+  para `Result.others`, com `replaced`. Sai só o pedaço da mesma linha: a
+  linha dos pixels escrita no mesmo sentido e na mesma fileira. A linha da
+  camada com a caixa de um bloco entra, e as fileiras lidas dentro dela ficam.
 
 Valem as linhas em que a leitura confia. Na digitalização com camada de OCR
 sob `trust_layer="visible"`, só as desenhadas à vista: a camada oculta veio de

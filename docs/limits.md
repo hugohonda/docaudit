@@ -65,7 +65,8 @@ precisa conhecer antes de confiar num resultado.
   `stamps=`
   ([Tarja e folha de outro sistema](recipes/stamps.md)). Na digitalização sem camada de
   texto, a tarja está só nos pixels, e `Page.stamp` fica `None`. Na digitalização com camada
-  de OCR, a tarja que só a camada oculta traz não conta: vale a desenhada à vista. Dizer se a peça é
+  de OCR, a tarja que só a camada oculta traz não conta: vale a desenhada à vista. Com
+  `trust_layer="always"`, a da camada oculta também vale. Dizer se a peça é
   petição, decisão ou certidão fica com quem lê.
 - **Exportação além de JSON e Markdown simples.** Não há DocTags, HTML de
   documento nem formato de layout.

@@ -26,6 +26,7 @@ result = docaudit.process(
     policy="evidence",
     budget=Budget(max_strong_pages=1, max_seconds=60),
     cheap=["text_layer"],
+    stamps=["e-saj"],
 )
 print(result.model_dump_json(indent=2))
 ```
@@ -227,9 +228,10 @@ zeradas. Os objetos pequenos estão numa linha só.
     ],
     "stamps": ["e-saj"],
     "folhas": ["folha"],
+    "gazettes": [],
     "spans": false,
     "min_raster_fraction": 0.0,
-    "versions": {"text_layer": "3:pypdfium2=<versão>"}
+    "versions": {"text_layer": "<n>:pypdfium2=<versão>"}
   },
   "document": {
     "producer": null,
@@ -354,7 +356,7 @@ olha os valores com regra, e não o resto da linha.
 `process()` sempre preenche `run` e `document`. Eles saem `null` só num
 resultado lido de um JSON que não traz esses campos.
 
-Onze métodos dão as outras formas de uso:
+Os métodos dão as outras formas de uso:
 
 | método | devolve | para quê |
 |---|---|---|
@@ -363,6 +365,8 @@ Onze métodos dão as outras formas de uso:
 | `verification()` | `dict[int, dict[str, dict[str, int]]]` | por página e por verificação, quantos valores em cada estado. A chave `printed` conta as falhas que são do documento |
 | `review()` | `dict[int, tuple[str, ...]]` | por página, os motivos para uma pessoa olhar: `incomplete`, `unread_lines`, `reader_failed`, `failed_value`, `printed_invalid`, `two_readings`, `one_reading`. A página sem motivo não entra. Diz onde olhar, e não que o resto está certo |
 | `readings(entity)` | `tuple[OtherReading, ...]` | as outras leituras das linhas de um valor: a que saiu, a de outra família que leu igual e a que leu diferente |
+| `evidence(entity)` | `tuple[Evidence, ...]` | os fatos do resultado que sustentam ou contradizem uma ocorrência: a regra do campo, o texto composto, as outras leituras e o mesmo valor por outra fonte. É uma lista, e não um veredito |
+| `occurrences(entity)` | `tuple[Entity, ...]` | as outras ocorrências do mesmo valor, na ordem do resultado |
 | `refs()` | `dict[str, Chunk]` | uma referência curta por linha, `p<página>:<posição>`, para citar a linha |
 | `cited(refs, value, *, entity=None)` | `list[Chunk]` | as linhas citadas, se `value` está no texto delas; vazio se a citação não confere. Não usa modelo |
 | `figures()` | `list[Figure]` | as imagens das páginas nato-digitais, cada uma com as linhas lidas dentro dela |

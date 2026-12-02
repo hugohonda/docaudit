@@ -232,7 +232,11 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("before", type=Path)
     parser.add_argument("after", type=Path)
     parser.add_argument("--json", action="store_true", help="imprime o relatório em JSON")
-    parser.add_argument("--strict", action="store_true", help="sai com 1 se algo sumiu ou trocou")
+    parser.add_argument(
+        "--strict",
+        action="store_true",
+        help="sai com 1 se uma página perdeu tarja, folha, diário, linha ou valor conferido",
+    )
     args = parser.parse_args(argv)
     report = compare(json.loads(args.before.read_text()), json.loads(args.after.read_text()))
     print(json.dumps(report, indent=1, ensure_ascii=False) if args.json else render(report))
