@@ -99,7 +99,7 @@ Para quem usa o `AzureRead`:
 
 ## [0.1.0.dev4] - 2026-11-27
 
-Esta versão não tem tag. Quem a usa a fixou pelo commit `f8dd449`. A `0.1.0.dev5` a contém.
+Esta versão não tem tag. Quem a usa a fixou pelo commit `dad638e`. A `0.1.0.dev5` a contém.
 
 ### Adicionado
 
@@ -184,7 +184,7 @@ Esta versão não tem tag. Quem a usa a fixou pelo commit `f8dd449`. A `0.1.0.de
   Eletrônico de São Paulo e duas formas de diário municipal; `process(gazettes=)` troca ou desliga.
   Páginas da mesma edição trazem a mesma `edition`, o que dá a unidade de publicação de um diário.
 
-### Mudado
+### Alterado
 
 - O PP-OCR lê em pé a página digitalizada de cabeça para baixo. Ele reconhece de novo, em
   meia-volta, as linhas deitadas mais largas; se a maioria lê melhor assim, lê a página girada e
@@ -236,6 +236,15 @@ Esta versão não tem tag. Quem a usa a fixou pelo commit `f8dd449`. A `0.1.0.de
 - O valor em reais sem `R$` e com ponto decimal, `4.329.30`, não casa mais o número logo depois de
   `nº` nem o seguido de hífen ou barra e dígito: `Proc. nº 533.505.49-00` é um número de processo,
   e saía como valor que falha a regra.
+
+- O valor em reais seguido de vírgula e espaço casa, como na prosa de uma decisão:
+  `R$ 1.552.710,35, atualizado até`. Só a vírgula seguida de letra ou dígito impede o casamento.
+
+- O valor em reais com a parte inteira de um dígito lida como letra, `R$ G,06`, casa e falha a
+  regra. Basta um dígito em qualquer parte do valor.
+
+- Na página com `/Rotate` de 90 ou 270 graus, as linhas da camada de texto saem na ordem em que a
+  folha foi escrita, e `reading_order` segue essa ordem.
 
 ### Ao subir da 0.1.0.dev2
 
@@ -390,8 +399,8 @@ com a página, a caixa e o leitor de origem.
 [Não lançado]: https://github.com/hugohonda/docaudit/compare/v0.1.0.dev7...HEAD
 [0.1.0.dev7]: https://github.com/hugohonda/docaudit/compare/v0.1.0.dev6...v0.1.0.dev7
 [0.1.0.dev6]: https://github.com/hugohonda/docaudit/compare/v0.1.0.dev5...v0.1.0.dev6
-[0.1.0.dev5]: https://github.com/hugohonda/docaudit/compare/f8dd449...v0.1.0.dev5
-[0.1.0.dev4]: https://github.com/hugohonda/docaudit/compare/v0.1.0.dev3...f8dd449
+[0.1.0.dev5]: https://github.com/hugohonda/docaudit/compare/dad638e...v0.1.0.dev5
+[0.1.0.dev4]: https://github.com/hugohonda/docaudit/compare/v0.1.0.dev3...dad638e
 [0.1.0.dev3]: https://github.com/hugohonda/docaudit/compare/v0.1.0.dev2...v0.1.0.dev3
 [0.1.0.dev2]: https://github.com/hugohonda/docaudit/compare/v0.1.0.dev1...v0.1.0.dev2
 [0.1.0.dev1]: https://github.com/hugohonda/docaudit/compare/v0.1.0.dev0...v0.1.0.dev1

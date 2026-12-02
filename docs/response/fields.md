@@ -391,6 +391,7 @@ leram cada linha. As páginas lidas estão em `Result.pages`.
 | `entities` | os nomes das verificações de `Result.entities`, na ordem |
 | `stamps` | os nomes dos formatos de tarja procurados, na ordem |
 | `folhas` | os nomes das formas de folha procuradas, na ordem |
+| `gazettes` | os nomes dos formatos de cabeçalho de diário procurados |
 | `spans` | se `Entity.span` foi pedido |
 | `min_raster_fraction` | o argumento de mesmo nome de `process()` |
 | `versions` | o `output_version` de cada leitor que leu alguma linha do resultado, pelo nome, e o do detector de layout na chave `layout` |

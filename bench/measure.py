@@ -18,7 +18,7 @@ O que decide uma mudança são os contadores: a tarja, a folha, as entidades e a
 linhas de cada página, e quantas vezes a camada foi lida e a página
 renderizada. O relógio fica na saída, mas varia com a carga da máquina.
 
-Uma amostra ao acaso de autos sai quase toda nato-digital. `--per-substrate N`
+Uma amostra ao acaso de documentos sai quase toda nato-digital. `--per-substrate N`
 sorteia até N páginas de cada substrato, com `--seed`, para a digitalização
 entrar na medida. `--options arquivo.py` lê as opções de `process()` do
 dicionário `OPTIONS` desse arquivo, quando elas pedem uma instância: um leitor
