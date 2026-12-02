@@ -99,12 +99,15 @@ def test_a_page_that_loses_lines_or_a_checked_value_does_not_pass(tmp_path):
     fewer = _measured(tmp_path, "CPF 111.444.777-35")
     report = compare(before, fewer)
     assert report["lines"]["born_digital"] == {"menos linhas": 1}
-    assert [(c["field"], c["before"], c["after"]) for c in report["changed"]] == [("lines", 2, 1)]
+    assert [(c["field"], c["before"], c["after"]) for c in report["changed"]] == [
+        ("lines", "text_layer 2", "text_layer 1")
+    ]
     assert not passes(report)
 
     same["documents"][0]["pages"][0]["entities"] = {"CPF:failed": 1}
     report = compare(before, same)
     assert [(c["field"], c["outcome"]) for c in report["changed"]] == [("CPF:confirmed", "perdeu")]
+    assert "lines perdeu: text_layer 2 -> text_layer 1" in render(compare(before, fewer))
     assert not passes(report)
 
 

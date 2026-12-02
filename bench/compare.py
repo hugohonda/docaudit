@@ -34,6 +34,7 @@ __all__ = ["compare", "passes", "render"]
 
 _FIELDS = ("stamp", "folha", "gazette")
 _OUTCOMES = ("igual", "ganhou", "perdeu", "trocou")
+_LINE_OUTCOMES = ("igual", "mais linhas", "menos linhas", "mudou de etapa")
 
 type _Pages = dict[tuple[str, int], dict[str, Any]]
 
@@ -68,25 +69,31 @@ def _outcome(before: Any, after: Any) -> str | None:
     return "perdeu" if after is None else "trocou"
 
 
-def _confirmed(page: dict[str, Any]) -> dict[str, int]:
-    """Quantos valores de cada campo a página traz conferidos pelo dígito."""
-    return {
-        key.removesuffix(":confirmed"): count
-        for key, count in page["entities"].items()
-        if key.endswith(":confirmed")
-    }
+def _line_outcome(old: dict[str, Any], new: dict[str, Any]) -> str:
+    """O que houve com as linhas da página; a que mudou de etapa foi lida por outro leitor."""
+    if old["tier"] != new["tier"]:
+        return "mudou de etapa"
+    delta = new["lines"] - old["lines"]
+    return "igual" if delta == 0 else "mais linhas" if delta > 0 else "menos linhas"
+
+
+def _by_source(page: dict[str, Any]) -> str:
+    """As linhas da página por leitor, como texto; a medida antiga só traz o total."""
+    by_source = page.get("lines_by_source")
+    if by_source is None:
+        return str(page["lines"])
+    return ", ".join(f"{source} {count}" for source, count in sorted(by_source.items()))
 
 
 def _lost(old: dict[str, Any], new: dict[str, Any]) -> list[tuple[str, Any, Any]]:
     """O que a página perdeu além da tarja, da folha e do diário: linhas e valores conferidos."""
     lost: list[tuple[str, Any, Any]] = []
-    if old["tier"] == new["tier"] and new["lines"] < old["lines"]:
-        lost.append(("lines", old["lines"], new["lines"]))
-    was, now = _confirmed(old), _confirmed(new)
+    if _line_outcome(old, new) == "menos linhas":
+        lost.append(("lines", _by_source(old), _by_source(new)))
     lost.extend(
-        (f"{kind}:confirmed", count, now.get(kind, 0))
-        for kind, count in sorted(was.items())
-        if now.get(kind, 0) < count
+        (key, count, new["entities"].get(key, 0))
+        for key, count in sorted(old["entities"].items())
+        if key.endswith(":confirmed") and new["entities"].get(key, 0) < count
     )
     return lost
 
@@ -116,24 +123,8 @@ def compare(before: dict[str, Any], after: dict[str, Any]) -> dict[str, Any]:
     lines: dict[str, Counter[str]] = {}
     for key in sorted(both):
         substrate = new[key]["substrate"]
-        counts = lines.setdefault(substrate, Counter())
-        if old[key]["tier"] != new[key]["tier"]:
-            counts["mudou de etapa"] += 1
-        else:
-            delta = new[key]["lines"] - old[key]["lines"]
-            counts["igual" if delta == 0 else "mais linhas" if delta > 0 else "menos linhas"] += 1
-        changed.extend(
-            {
-                "document": key[0],
-                "page": key[1],
-                "substrate": substrate,
-                "field": field,
-                "outcome": "perdeu",
-                "before": was,
-                "after": now,
-            }
-            for field, was, now in _lost(old[key], new[key])
-        )
+        lines.setdefault(substrate, Counter())[_line_outcome(old[key], new[key])] += 1
+        found = [(field, "perdeu", was, now) for field, was, now in _lost(old[key], new[key])]
         for field in _FIELDS:
             was, now = _value(field, old[key]), _value(field, new[key])
             outcome = _outcome(was, now)
@@ -141,17 +132,19 @@ def compare(before: dict[str, Any], after: dict[str, Any]) -> dict[str, Any]:
                 continue
             fields[field].setdefault(substrate, Counter())[outcome] += 1
             if outcome != "igual":
-                changed.append(
-                    {
-                        "document": key[0],
-                        "page": key[1],
-                        "substrate": substrate,
-                        "field": field,
-                        "outcome": outcome,
-                        "before": was,
-                        "after": now,
-                    }
-                )
+                found.append((field, outcome, was, now))
+        changed.extend(
+            {
+                "document": key[0],
+                "page": key[1],
+                "substrate": substrate,
+                "field": field,
+                "outcome": outcome,
+                "before": was,
+                "after": now,
+            }
+            for field, outcome, was, now in found
+        )
     return {
         "versions": {"before": before["docaudit"], "after": after["docaudit"]},
         "failed": {
@@ -209,10 +202,11 @@ def render(report: dict[str, Any], limit: int = 40) -> str:
         out.append(f"\n{field:<34}" + "".join(f"{o:>9}" for o in _OUTCOMES))
         for substrate, counts in by_substrate.items():
             out.append(f"  {substrate:<32}" + "".join(f"{counts.get(o, 0):>9}" for o in _OUTCOMES))
-    kinds = ("igual", "mais linhas", "menos linhas", "mudou de etapa")
-    out.append(f"\n{'linhas':<34}" + "".join(f"{k:>16}" for k in kinds))
+    out.append(f"\n{'linhas':<34}" + "".join(f"{k:>16}" for k in _LINE_OUTCOMES))
     for substrate, counts in report["lines"].items():
-        out.append(f"  {substrate:<32}" + "".join(f"{counts.get(k, 0):>16}" for k in kinds))
+        out.append(
+            f"  {substrate:<32}" + "".join(f"{counts.get(k, 0):>16}" for k in _LINE_OUTCOMES)
+        )
     before, after = report["before"], report["after"]
     out += _pair("entidades", before["entities"], after["entities"])
     out += _pair("segundos por etapa", before["seconds"], after["seconds"])

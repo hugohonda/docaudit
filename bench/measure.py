@@ -150,7 +150,7 @@ def _peak_rss_mb() -> float:
 def sample(paths: dict[str, Path], per_substrate: int, seed: int) -> dict[str, list[int]]:
     """Até `per_substrate` páginas de cada substrato, sorteadas entre as de `paths`.
 
-    O substrato vem de `load_pages`, que não renderiza nem lê a página. O
+    O substrato vem de `pages_of`, que não renderiza nem lê a página. O
     sorteio depende só de `seed` e dos nomes: duas versões do pacote que
     classificam igual medem as mesmas páginas. Devolve, por documento, os
     índices sorteados; o documento sem página sorteada fica de fora.
@@ -158,17 +158,19 @@ def sample(paths: dict[str, Path], per_substrate: int, seed: int) -> dict[str, l
     by_substrate: dict[str, list[tuple[str, int]]] = {}
     for name, path in sorted(paths.items()):
         try:
-            classified = _pdf.load_pages(path)
+            # Só o substrato: `load_pages` leria o arquivo inteiro para o id do documento.
+            with _pdf.opened(path) as handle:
+                classified = _pdf.pages_of(handle, "")
         except docaudit.DocumentError:
             continue
         for page in classified:
             by_substrate.setdefault(page.substrate.value, []).append((name, page.index))
     chosen: dict[str, list[int]] = {}
-    for substrate, units in sorted(by_substrate.items()):
+    for substrate, units in by_substrate.items():
         picked = random.Random(f"{seed}:{substrate}").sample(units, min(per_substrate, len(units)))
         for name, index in picked:
             chosen.setdefault(name, []).append(index)
-    return {name: sorted(indices) for name, indices in sorted(chosen.items())}
+    return {name: sorted(indices) for name, indices in chosen.items()}
 
 
 def measure(
