@@ -201,6 +201,30 @@ sabe quais são de famílias diferentes. E o campo só existe nos valores que um
 verificação conhece: o número sem forma própria, como um código numa tabela,
 não é ocorrência. Esse fica na linha, abaixo.
 
+### O valor que só a linha substituída trazia
+
+O dígito verificador prova o valor, e não a linha. A linha barata pode trazer
+um CNPJ certo e o resto mal lido; a linha do leitor caro que entra no lugar
+dela, o resto certo e o CNPJ sem um dígito. Trocar uma linha pela outra perde
+uma das duas coisas.
+
+O texto fica o do leitor caro. O CPF, o CNPJ ou o número CNJ que confere na
+linha que saiu, e que nenhuma linha da página traz, sai como entidade
+`confirmed`. `Entity.read_by` diz o leitor da linha que saiu, `chunk_ids`
+aponta a linha que entrou no lugar, e a linha que saiu está em
+`Result.others`, com `replaced`:
+
+```python
+for entity in result.entities:
+    if entity.read_by is not None:
+        gone = [o.reading.text for o in result.readings(entity) if o.replaced]
+        print(entity.kind, entity.value, entity.read_by, gone)
+```
+
+A página aparece em `Result.review()` com `two_readings`: dois leitores
+discordam num valor que o dígito prova. O valor em reais não tem dígito
+verificador, e o da linha que saiu não vira entidade.
+
 ### O número que só um leitor leu
 
 A linha que o leitor caro pôs no lugar da leitura barata diz o que as linhas

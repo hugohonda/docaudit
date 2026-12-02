@@ -8,6 +8,15 @@ Antes da 1.0.0, a API pode mudar numa versão menor.
 <!-- --8<-- [start:versoes] -->
 ## [Não lançado]
 
+### Adicionado
+
+- `Entity.read_by`: o valor conferido pelo dígito que só uma linha substituída trazia sai como
+  entidade. O leitor caro põe a linha dele no lugar da linha barata; quando a que saiu trazia um
+  CPF, CNPJ ou número CNJ que confere e nenhuma linha da página o traz, o valor sumia de
+  `Result.entities`. O texto da página não muda: fica a leitura do leitor caro. A entidade aponta a
+  linha que entrou no lugar, diz em `read_by` o leitor da linha que saiu, e a página entra em
+  `Result.review()` com `two_readings`. O valor em reais, sem dígito verificador, fica de fora.
+
 ## [0.1.0.dev6] - 2026-12-01
 
 ### Corrigido

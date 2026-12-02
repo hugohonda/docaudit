@@ -1542,6 +1542,53 @@ def _amount_disagreements(
     return out
 
 
+def _from_replaced(
+    checks: Sequence[Check],
+    page: Page,
+    lines: Mapping[str, Chunk],
+    others: Sequence[OtherReading],
+    read: Sequence[Entity],
+) -> list[Entity]:
+    """Os valores conferidos pelo dígito que só uma linha substituída desta página trazia.
+
+    O leitor caro põe a linha dele no lugar da linha barata, e a que saiu com
+    outro texto fica em `Result.others`, com `replaced`. O dígito verificador
+    prova o valor, e não a linha: a linha que saiu pode trazer o CNPJ certo e
+    o resto mal lido, e a que entrou, o resto certo e o CNPJ sem um dígito.
+    O texto fica o do leitor caro, e o valor que confere e que nenhuma linha
+    da página traz sai como entidade, com o leitor dele em `Entity.read_by` e
+    a linha que entrou no lugar em `chunk_ids`.
+
+    Só os campos com redundância (`Check.redundant`): sem dígito verificador,
+    nada prova qual das duas leituras está certa.
+    """
+    redundant = [c for c in checks if c.redundant]
+    have = {(e.kind, e.key) for e in read if e.state is EntityState.CONFIRMED}
+    out: list[Entity] = []
+    for other in others:
+        line = lines.get(other.line)
+        if not other.replaced or line is None or not redundant:
+            continue
+        for entity in entities_of(redundant, page, [other.reading]):
+            value = (entity.kind, entity.key)
+            if entity.state is not EntityState.CONFIRMED or value in have:
+                continue
+            have.add(value)
+            out.append(
+                entity.model_copy(
+                    update={
+                        "id": Entity.make_id(entity.kind, (line.id,), 0, entity.value),
+                        "chunk_ids": (line.id,),
+                        "bbox": line.bbox,
+                        "span": None,
+                        "also_read_by": (),
+                        "read_by": other.reading.source,
+                    }
+                )
+            )
+    return out
+
+
 def _in_sequence(folhas: Mapping[int, Folha]) -> dict[int, Folha]:
     """As folhas, com `in_sequence` onde a folha menos o índice da página é a diferença mais comum.
 
@@ -2489,10 +2536,12 @@ def run_pipeline(
     for page in selected:
         lines = sorted(by_page.get(page.index, ()), key=reading_order_key)
         by_id = {c.id: c for c in lines}
-        found.extend(
+        read = [
             _also_read(_printed(e, page, lines, same_by_line), by_id, run.displaced, beside, bare)
             for e in entities_of(entity_checks, page, lines, spans=spans)
-        )
+        ]
+        found.extend(read)
+        found.extend(_from_replaced(entity_checks, page, by_id, others, read))
 
     usage_after = _usage_of([*readers, strong, confirm])
     selected = _with_unread_lines(run, selected)

@@ -751,6 +751,16 @@ class Entity(_Frozen):
             "Dois leitores da mesma família erram juntos, e a concordância deles vale menos."
         ),
     )
+    read_by: str | None = PField(
+        default=None,
+        description=(
+            "O leitor que leu o valor, quando ele não está no texto das linhas de `chunk_ids`. "
+            "O leitor caro pôs a linha dele no lugar de uma linha que trazia este valor, "
+            "conferido pelo dígito, e não o trouxe: a linha que saiu está em `Result.others`, "
+            "com `replaced`, e `chunk_ids` aponta a linha que entrou no lugar dela. `None`: o "
+            "valor está no texto das linhas."
+        ),
+    )
 
     @property
     def key(self) -> str:
@@ -1404,6 +1414,10 @@ class Result(_Frozen):
         for other in self.others:
             if not other.replaced and not other.same:
                 found.setdefault(other.reading.page, set()).add("two_readings")
+        for entity in self.entities:
+            # O leitor caro não trouxe um valor que o dígito prova: as duas leituras discordam.
+            if entity.read_by is not None:
+                found.setdefault(entity.page, set()).add("two_readings")
         # O valor com dígito verificador prova a si mesmo, e o que falha já tem motivo.
         strong = self.run.strong if self.run is not None else None
         for entity in self.entities if strong is not None else ():
@@ -1461,6 +1475,9 @@ class Result(_Frozen):
         lines = self._lines
         key = entity.key
         own = {lines[i].source for i in entity.chunk_ids if i in lines}
+        if entity.read_by is not None:
+            # O valor veio da leitura substituída, e não do leitor da linha que entrou.
+            own = {entity.read_by}
 
         def fact(
             kind: EvidenceKind, other: Entity, *, agrees: bool = True, source: str | None = None
@@ -1771,6 +1788,7 @@ class Result(_Frozen):
                 parts.extend(
                     f"- {e.kind}: {e.value} · {e.state}"
                     + (f" (impresso assim: {e.printed})" if e.printed else "")
+                    + (f" (lido por {e.read_by}, na linha que saiu)" if e.read_by else "")
                     + f" · {', '.join(refs[c] for c in e.chunk_ids)}"
                     for e in found.get(index, ())
                 )

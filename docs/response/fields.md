@@ -175,6 +175,7 @@ A [entidade](../glossary.md#entidade) é um valor achado por uma verificação.
 | `span` | com `process(spans=True)`, o começo e o fim do valor no texto das linhas de `chunk_ids` unidas por quebra de linha; `null` por padrão |
 | `printed` | num valor `failed`, quem mostra que o erro é do documento; `null` quando o erro pode ser de leitura |
 | `alike` | num valor `failed`, se a falha é a troca que leitores de famílias diferentes fazem igual, como o ponto no lugar da vírgula decimal: reler não a conserta |
+| `read_by` | o leitor que leu o valor, quando ele não está no texto das linhas de `chunk_ids`: o leitor caro pôs a linha dele no lugar de uma linha que trazia este valor, conferido pelo dígito, e não o trouxe. `chunk_ids` aponta a linha que entrou, e a que saiu está em `others`, com `replaced`. `null` quando o valor está no texto das linhas. Ver [O valor que só a linha substituída trazia](../concepts/provenance.md#o-valor-que-so-a-linha-substituida-trazia) |
 | `also_read_by` | os outros leitores que leram o mesmo valor no mesmo lugar; vazio quando só o leitor da linha o leu ali. Ver [A ocorrência de um valor](../concepts/provenance.md#a-ocorrencia-de-um-valor-e-o-que-a-sustenta) |
 
 `Entity.key` é uma propriedade, calculada de `value` e fora do JSON: o valor só

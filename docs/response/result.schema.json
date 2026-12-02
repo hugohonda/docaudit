@@ -492,6 +492,19 @@
      "description": "Num valor `failed`, quem mostra que o erro é do documento. `text_layer`: o valor veio de texto composto (`Page.composes`), que não tem leitor a errar. O nome de um leitor: outra família leu o mesmo valor inválido no mesmo lugar. `None`: o erro pode ser de leitura.",
      "title": "Printed"
     },
+    "read_by": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "description": "O leitor que leu o valor, quando ele não está no texto das linhas de `chunk_ids`. O leitor caro pôs a linha dele no lugar de uma linha que trazia este valor, conferido pelo dígito, e não o trouxe: a linha que saiu está em `Result.others`, com `replaced`, e `chunk_ids` aponta a linha que entrou no lugar dela. `None`: o valor está no texto das linhas.",
+     "title": "Read By"
+    },
     "span": {
      "anyOf": [
       {
