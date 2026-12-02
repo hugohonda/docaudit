@@ -37,6 +37,10 @@ Os contratos de extensão do mesmo módulo ficam nas páginas de quem os usa:
     options:
       heading_level: 3
 
+::: docaudit.types.EvidenceKind
+    options:
+      heading_level: 3
+
 ::: docaudit.types.Folha
     options:
       heading_level: 3
@@ -147,6 +151,16 @@ Saem de métodos de `Result`, e não de campos: `figures()`, `records()` e
       heading_level: 3
 
 ::: docaudit.types.ExternalBackendError
+    options:
+      heading_level: 3
+
+## Formato e revisão
+
+::: docaudit.types.SCHEMA_VERSION
+    options:
+      heading_level: 3
+
+::: docaudit.types.REVIEW_REASONS
     options:
       heading_level: 3
 

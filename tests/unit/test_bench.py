@@ -4,8 +4,8 @@ from pathlib import Path
 
 import pytest
 from bench.compare import compare, passes, render
-from bench.measure import measure
-from tests.support import make_pdf
+from bench.measure import measure, sample
+from tests.support import make_pdf, make_scanned_pdf
 
 from docaudit.backends.textlayer import TextLayerReader
 
@@ -91,3 +91,59 @@ def test_a_stamp_that_keeps_the_code_and_loses_the_process_number_has_changed(tm
     report = compare(before, after)
     assert report["fields"]["stamp"]["born_digital"] == {"trocou": 1}
     assert not passes(report)
+
+
+def test_a_page_that_loses_lines_or_a_checked_value_does_not_pass(tmp_path):
+    before = _measured(tmp_path, "CPF 111.444.777-35", "Peticao")
+    same = _measured(tmp_path, "CPF 111.444.777-35", "Peticao")
+    fewer = _measured(tmp_path, "CPF 111.444.777-35")
+    report = compare(before, fewer)
+    assert report["lines"]["born_digital"] == {"menos linhas": 1}
+    assert [(c["field"], c["before"], c["after"]) for c in report["changed"]] == [
+        ("lines", "text_layer 2", "text_layer 1")
+    ]
+    assert not passes(report)
+
+    same["documents"][0]["pages"][0]["entities"] = {"CPF:failed": 1}
+    report = compare(before, same)
+    assert [(c["field"], c["outcome"]) for c in report["changed"]] == [("CPF:confirmed", "perdeu")]
+    assert "lines perdeu: text_layer 2 -> text_layer 1" in render(compare(before, fewer))
+    assert not passes(report)
+
+
+def test_a_page_that_changed_tier_is_counted_apart_and_its_lines_are_not_judged(tmp_path):
+    before = _measured(tmp_path, "CPF 111.444.777-35", "Peticao")
+    after = _measured(tmp_path, "CPF 111.444.777-35")
+    after["documents"][0]["pages"][0]["tier"] = "strong"
+    report = compare(before, after)
+    assert report["lines"]["born_digital"] == {"mudou de etapa": 1}
+    assert passes(report)
+    assert "mudou de etapa" in render(report)
+
+
+def test_a_sample_draws_pages_of_each_substrate_and_is_the_same_for_a_seed(tmp_path):
+    paths = {}
+    for n in range(4):
+        paths[f"born{n}.pdf"] = tmp_path / f"born{n}.pdf"
+        paths[f"born{n}.pdf"].write_bytes(make_pdf("BT /F1 9 Tf 40 800 Td (x) Tj ET"))
+    paths["scan.pdf"] = tmp_path / "scan.pdf"
+    paths["scan.pdf"].write_bytes(make_scanned_pdf())
+    chosen = sample(paths, per_substrate=2, seed=7)
+    assert chosen == sample(paths, per_substrate=2, seed=7)
+    assert "scan.pdf" in chosen
+    assert len([name for name in chosen if name.startswith("born")]) == 2
+    measured = measure(paths, {"policy": "all_cheap", "cheap": ["text_layer"]}, chosen)
+    assert sorted(d["name"] for d in measured["documents"]) == sorted(chosen)
+
+
+def test_the_options_of_a_measure_can_come_from_a_file(tmp_path):
+    from bench.measure import main
+
+    (tmp_path / "doc.pdf").write_bytes(make_pdf("BT /F1 9 Tf 40 800 Td (x) Tj ET"))
+    options = tmp_path / "options.py"
+    options.write_text('OPTIONS = {"policy": "all_cheap", "cheap": ["text_layer"]}\n')
+    out = tmp_path / "out.json"
+    assert main([str(tmp_path / "doc.pdf"), "-o", str(out), "--options", str(options)]) == 0
+    measured = __import__("json").loads(out.read_text())
+    assert measured["options"]["policy"] == "all_cheap"
+    assert measured["documents"][0]["pages"][0]["lines_by_source"] == {"text_layer": 1}

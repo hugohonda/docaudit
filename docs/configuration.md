@@ -97,7 +97,7 @@ desligado.
 `Document` recebe no construtor `cheap`, `strong`, `confirm`, `layout`,
 `trust_layer`, `cache`, `dpi` e `allow_external`. `Document.read()` recebe
 `policy`, `budget`, `reread`, `workers`, `pages`, `entities`, `stamps`,
-`folhas` e `spans`. A política padrão de `Document.read()` é `"evidence"`.
+`folhas`, `gazettes` e `spans`. A política padrão de `Document.read()` é `"evidence"`.
 `min_raster_fraction` existe só em `process()`. A assinatura completa está em
 [Ponto de entrada](reference/entry.md).
 
