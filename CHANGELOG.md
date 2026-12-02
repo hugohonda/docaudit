@@ -8,6 +8,8 @@ Antes da 1.0.0, a API pode mudar numa versão menor.
 <!-- --8<-- [start:versoes] -->
 ## [Não lançado]
 
+## [0.1.0.dev5] - 2026-12-01
+
 ### Adicionado
 
 - `StoredRead`, de `docaudit.backends.stored`, serve as linhas já guardadas de qualquer leitor,
@@ -79,6 +81,8 @@ Para quem usa o `AzureRead`:
   normalizada da linha. Depois disso, ela também é relida com `StoredRead`.
 
 ## [0.1.0.dev4] - 2026-11-27
+
+Esta versão não tem tag. Quem a usa a fixou pelo commit `f8dd449`. A `0.1.0.dev5` a contém.
 
 ### Adicionado
 
@@ -366,8 +370,9 @@ com a página, a caixa e o leitor de origem.
   `Doubt` para uma sessão; `visualize` para a imagem com as caixas.
 - Cache de leituras em SQLite; nada sai da máquina sem `allow_external=True`.
 
-[Não lançado]: https://github.com/hugohonda/docaudit/compare/v0.1.0.dev4...HEAD
-[0.1.0.dev4]: https://github.com/hugohonda/docaudit/compare/v0.1.0.dev3...v0.1.0.dev4
+[Não lançado]: https://github.com/hugohonda/docaudit/compare/v0.1.0.dev5...HEAD
+[0.1.0.dev5]: https://github.com/hugohonda/docaudit/compare/f8dd449...v0.1.0.dev5
+[0.1.0.dev4]: https://github.com/hugohonda/docaudit/compare/v0.1.0.dev3...f8dd449
 [0.1.0.dev3]: https://github.com/hugohonda/docaudit/compare/v0.1.0.dev2...v0.1.0.dev3
 [0.1.0.dev2]: https://github.com/hugohonda/docaudit/compare/v0.1.0.dev1...v0.1.0.dev2
 [0.1.0.dev1]: https://github.com/hugohonda/docaudit/compare/v0.1.0.dev0...v0.1.0.dev1
