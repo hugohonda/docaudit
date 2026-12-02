@@ -3950,3 +3950,24 @@ def test_a_costly_reader_that_splits_a_line_and_keeps_the_checked_value_replaces
         "11.222.333/0001-81"
     ]
     assert not [c for c in result.chunks if c.text == company]
+
+
+def test_a_layer_block_with_a_checked_value_does_not_stay_beside_the_rows_read_in_it():
+    """A linha da camada com a caixa de um bloco não é uma linha: o leitor caro que lê as
+    fileiras dentro dela entra no lugar dela, e o texto não sai em dobro."""
+    from docaudit.process import _replace_read, _row_pieces
+
+    (page,) = load_pages(make_scanned_pdf(["x"]))
+    block = Chunk.make(
+        page,
+        BBox(x0=0.1, y0=0.2, x1=0.9, y1=0.5),
+        "text_layer",
+        "11.222.333/0001-81 889,00 11.444.777/0001-61 13.816,00",
+    )
+    rows = [
+        Chunk.make(page, BBox(x0=0.1, y0=y, x1=0.9, y1=y + 0.03), "pixels", text)
+        for y, text in ((0.22, "11.222.333/0001-8 889,00"), (0.4, "11.444.777/0001-61 13.816,00"))
+    ]
+    assert _row_pieces(block, rows) == []
+    merged, _ = _replace_read([block], rows, {}, keep=set())
+    assert [c.text for c in merged] == [r.text for r in rows]

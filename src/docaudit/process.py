@@ -618,9 +618,9 @@ def _replace_read(
 
     Fica também a linha barata de uma região que o leitor caro devolveu vazia,
     e a da margem, mesmo que tenha sido ela a disparar a escalada: ninguém a
-    releu. E fica a linha barata de `keep`, a que traz um valor conferido
-    pelo dígito que as linhas caras do lugar dela perderam: outra linha cara
-    que só encosta ali não a tira.
+    releu. E fica a linha barata de `keep`, a linha de uma fileira só que
+    traz um valor conferido pelo dígito que os pedaços caros dela perderam:
+    outra linha cara que só encosta ali não a tira.
 
     Cada linha barata que saiu com outro texto vai ao lado da linha cara do
     mesmo lugar, a de maior interseção com ela. `displaced` recebe, por linha
@@ -1752,20 +1752,17 @@ def _layer_stage(
     return out
 
 
-def _pieces_of(line: Chunk, strong: Sequence[Chunk]) -> list[Chunk]:
-    """As linhas caras que leem a linha barata `line`: os pedaços dela, ou a que a cobre.
+def _row_pieces(line: Chunk, strong: Sequence[Chunk]) -> list[Chunk]:
+    """Os pedaços em que o leitor caro partiu a linha barata `line`, ou nada se ela não é uma linha.
 
     O leitor caro parte a página de outro jeito, e uma linha barata pode
     voltar em dois pedaços, com o centro dela no vão entre eles. Os pedaços
     são as linhas caras no mesmo lugar, escritas no sentido dela e todas na
     mesma fileira. A linha barata com a caixa de um bloco cobre fileiras do
-    corpo, que não são pedaços dela: aí vale só a linha cara que contém o
-    centro dela.
+    corpo, que não são pedaços dela: ela não tem pedaços.
     """
     same = [s for s in strong if _same_place(line, s) and _runs_along(line.bbox, s)]
-    if same and _one_row(line.bbox, [s.bbox for s in same]):
-        return same
-    return _covering(line.bbox, strong)
+    return same if _one_row(line.bbox, [s.bbox for s in same]) else []
 
 
 def _rejected_strong(
@@ -1783,7 +1780,7 @@ def _rejected_strong(
     valor: fica a linha barata. O leitor caro pode partir a linha barata em
     pedaços. Num campo com dígito verificador, que prova o valor da linha
     barata, o valor conta como trazido quando um dos pedaços o traz, e todos
-    saem quando nenhum traz (`_pieces_of`). Com uma verificação com `Check.bare`
+    saem quando nenhum traz (`_row_pieces`). Com uma verificação com `Check.bare`
     pedida, cujo nome vem em `bare`, o mesmo vale para o número com vírgula
     decimal e milhar no lugar, mesmo sem o `R$` na linha: numa tabela, o
     símbolo fica no cabeçalho ou na linha de cima, e a linha cara que lê o
@@ -1829,7 +1826,9 @@ def _rejected_strong(
                 continue
             # O dígito verificador prova o valor da linha barata: vale conferir todos os
             # pedaços em que o leitor caro a partiu. Sem ele, só a linha que a cobre.
-            pieces = _pieces_of(line, strong) if check.check.redundant else covering[line.id]
+            pieces = covering[line.id]
+            if check.check.redundant:
+                pieces = _row_pieces(line, strong) or pieces
             brought = set[str]().union(*(carried[s.id] for s in pieces))
             if missing := [v for k, v in printed.items() if k not in brought]:
                 for s in pieces:
@@ -2037,8 +2036,11 @@ def _strong_stage(
             run.others.extend(lost)
             # A linha barata cujo valor as linhas caras perderam fica, seja qual for a outra
             # linha cara no lugar dela.
+            # Só a linha de uma fileira: a que tem a caixa de um bloco ficaria ao lado das
+            # fileiras que o leitor caro leu dentro dela.
             proven = {c.field for c in checks if c.check.redundant}
-            won = {o.line for o in lost if o.check in proven}
+            rows = {c.id for c in cheap if _row_pieces(c, read.strong)}
+            won = {o.line for o in lost if o.check in proven and o.line in rows}
             merged, replaced = _replace_read(cheap, accepted, run.displaced, won)
             run.others.extend(replaced)
             # A linha barata que sobra fora das caixas do leitor caro fica
