@@ -8,7 +8,7 @@ Antes da 1.0.0, a API pode mudar numa versão menor.
 <!-- --8<-- [start:versoes] -->
 ## [Não lançado]
 
-## [0.1.0.dev7] - 2026-12-02
+## [0.1.0.dev7] - 2026-12-01
 
 ### Adicionado
 
