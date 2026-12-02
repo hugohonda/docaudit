@@ -38,7 +38,9 @@ Para fixar uma versão, acrescente o commit ou a tag ao fim da URL, como em
 ## Extras
 
 Cada leitor é um extra. O nome do extra é o nome com que o leitor se
-registra, e um motor alternativo leva o nome do motor.
+registra, e um motor alternativo leva o nome do motor. `layout` e `mojibake`
+não são leitores: trazem o detector de layout e a verificação de texto
+corrompido.
 
 | extra | traz | precisa também |
 |---|---|---|
@@ -144,7 +146,7 @@ PP-OCR antes da primeira página, chame `prepare()`:
 >>> reader = PPOCR()
 >>> reader.prepare()
 >>> reader.output_version
-'3:PP-OCRv5_mobile_det+latin_PP-OCRv5_mobile_rec:rapidocr=<versão>:openvino'
+'<n>:PP-OCRv5_mobile_det+latin_PP-OCRv5_mobile_rec:rapidocr=<versão>:openvino'
 ```
 
 O fim de `output_version` diz o motor em uso. Com o ONNX Runtime na CPU
