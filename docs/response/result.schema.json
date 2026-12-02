@@ -462,6 +462,19 @@
      "title": "Chunk Ids",
      "type": "array"
     },
+    "from_replaced": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "description": "O leitor de uma linha substituída, quando o valor veio dela e não está no texto das linhas de `chunk_ids`. A linha que saiu trazia este valor, conferido pelo dígito, e a que entrou no lugar não o trouxe. `chunk_ids` aponta a que entrou; a que saiu está em `Result.others`, com `replaced`. `None`: o valor está no texto.",
+     "title": "From Replaced"
+    },
     "id": {
      "default": "",
      "description": "A identidade desta ocorrência: sai do campo, das linhas, da posição nelas e do valor, e é a mesma em toda leitura que dê as mesmas linhas. Vazio só num `Entity` montado à mão.",
@@ -491,19 +504,6 @@
      "default": null,
      "description": "Num valor `failed`, quem mostra que o erro é do documento. `text_layer`: o valor veio de texto composto (`Page.composes`), que não tem leitor a errar. O nome de um leitor: outra família leu o mesmo valor inválido no mesmo lugar. `None`: o erro pode ser de leitura.",
      "title": "Printed"
-    },
-    "read_by": {
-     "anyOf": [
-      {
-       "type": "string"
-      },
-      {
-       "type": "null"
-      }
-     ],
-     "default": null,
-     "description": "O leitor que leu o valor, quando ele não está no texto das linhas de `chunk_ids`. O leitor caro pôs a linha dele no lugar de uma linha que trazia este valor, conferido pelo dígito, e não o trouxe: a linha que saiu está em `Result.others`, com `replaced`, e `chunk_ids` aponta a linha que entrou no lugar dela. `None`: o valor está no texto das linhas.",
-     "title": "Read By"
     },
     "span": {
      "anyOf": [

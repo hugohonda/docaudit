@@ -210,19 +210,19 @@ uma das duas coisas.
 
 O texto fica o do leitor caro. O CPF, o CNPJ ou o número CNJ que confere na
 linha que saiu, e que nenhuma linha da página traz, sai como entidade
-`confirmed`. `Entity.read_by` diz o leitor da linha que saiu, `chunk_ids`
+`confirmed`. `Entity.from_replaced` diz o leitor da linha que saiu, `chunk_ids`
 aponta a linha que entrou no lugar, e a linha que saiu está em
 `Result.others`, com `replaced`:
 
 ```python
 for entity in result.entities:
-    if entity.read_by is not None:
+    if entity.from_replaced is not None:
         gone = next(
             o.reading
             for o in result.readings(entity)
             if o.replaced and entity.is_in(o.reading.text)
         )
-        print(entity.kind, entity.value, entity.read_by, gone.text, gone.bbox)
+        print(entity.kind, entity.value, entity.from_replaced, gone.text, gone.bbox)
 ```
 
 `gone` é a linha que saiu, inteira: o texto, a caixa e o leitor. Quem extrai
@@ -232,6 +232,17 @@ conta própria, como linha à parte.
 A página aparece em `Result.review()` com `two_readings`: dois leitores
 discordam num valor que o dígito prova. O valor em reais não tem dígito
 verificador, e o da linha que saiu não vira entidade.
+
+Três consequências de o valor não estar no texto da linha:
+
+- `Result.cited()` não confere a citação deste valor nas linhas de
+  `chunk_ids`: o texto delas não o traz.
+- `Result.verification()` pode contar o mesmo valor impresso duas vezes, uma
+  `failed`, da linha que entrou e o leu errado, e uma `confirmed`, desta
+  entidade. São duas leituras, e é isso que `two_readings` aponta.
+- O valor só sai quando nenhuma linha da página o traz conferido. Se ele
+  também está em outra linha da página, a ocorrência da linha que saiu não
+  volta.
 
 ### O número que só um leitor leu
 

@@ -3930,7 +3930,7 @@ def test_a_checked_value_only_the_replaced_line_had_comes_out_as_an_entity():
     assert "11.222.333/0001-8 R$ 5.007,00" in texts, "a leitura cara fica, com o valor em reais"
     assert _COMPANY not in texts, "a linha da camada não volta ao texto"
     (cnpj,) = [e for e in result.entities if e.kind == "CNPJ"]
-    assert (cnpj.value, cnpj.state, cnpj.read_by) == (
+    assert (cnpj.value, cnpj.state, cnpj.from_replaced) == (
         "11.222.333/0001-81",
         EntityState.CONFIRMED,
         "text_layer",
@@ -3942,6 +3942,10 @@ def test_a_checked_value_only_the_replaced_line_had_comes_out_as_an_entity():
     )
     assert "two_readings" in result.review()[0]
     assert "lido por text_layer, na linha que saiu" in result.to_markdown(annotated=True)
+    facts = [(f.kind, f.agrees, f.source) for f in result.evidence(cnpj)]
+    assert ("check", True, "CNPJ") in facts
+    assert ("other_reading", True, "text_layer") in facts, "a linha que saiu concorda com o valor"
+    assert ("other_reading", False, "text_layer") not in facts
 
 
 def test_a_checked_value_the_costly_reader_kept_is_not_repeated():
@@ -3954,7 +3958,7 @@ def test_a_checked_value_the_costly_reader_kept_is_not_repeated():
         doc, policy="evidence", cheap=["text_layer"], strong=costly, trust_layer="always"
     )
     (cnpj,) = [e for e in result.entities if e.kind == "CNPJ"]
-    assert cnpj.read_by is None
+    assert cnpj.from_replaced is None
     assert "two_readings" not in result.review().get(0, ())
 
 
@@ -3966,4 +3970,4 @@ def test_an_amount_only_the_replaced_line_had_is_not_proven_and_does_not_come_ba
     result = process(
         doc, policy="evidence", cheap=["text_layer"], strong=costly, trust_layer="always"
     )
-    assert not [e for e in result.entities if e.read_by is not None]
+    assert not [e for e in result.entities if e.from_replaced is not None]

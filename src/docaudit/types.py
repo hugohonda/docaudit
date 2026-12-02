@@ -751,14 +751,13 @@ class Entity(_Frozen):
             "Dois leitores da mesma família erram juntos, e a concordância deles vale menos."
         ),
     )
-    read_by: str | None = PField(
+    from_replaced: str | None = PField(
         default=None,
         description=(
-            "O leitor que leu o valor, quando ele não está no texto das linhas de `chunk_ids`. "
-            "O leitor caro pôs a linha dele no lugar de uma linha que trazia este valor, "
-            "conferido pelo dígito, e não o trouxe: a linha que saiu está em `Result.others`, "
-            "com `replaced`, e `chunk_ids` aponta a linha que entrou no lugar dela. `None`: o "
-            "valor está no texto das linhas."
+            "O leitor de uma linha substituída, quando o valor veio dela e não está no texto "
+            "das linhas de `chunk_ids`. A linha que saiu trazia este valor, conferido pelo "
+            "dígito, e a que entrou no lugar não o trouxe. `chunk_ids` aponta a que entrou; a "
+            "que saiu está em `Result.others`, com `replaced`. `None`: o valor está no texto."
         ),
     )
 
@@ -1390,7 +1389,8 @@ class Result(_Frozen):
         o leu igual;
         `printed_invalid`, o valor falha e outra família leu igual, o erro é do
         documento; `two_readings`, outro leitor leu a linha de outro modo e a
-        dúvida ficou; `one_reading`, o leitor caro trouxe um valor sem
+        dúvida ficou, ou a linha que saiu trazia um valor conferido que a que
+        entrou não trouxe (`Entity.from_replaced`); `one_reading`, o leitor caro trouxe um valor sem
         redundância que nenhum outro leitor leu no mesmo lugar
         (`Entity.also_read_by`). Diz onde olhar, e não que o resto está certo:
         a leitura errada que passa na regra não aparece aqui.
@@ -1415,8 +1415,8 @@ class Result(_Frozen):
             if not other.replaced and not other.same:
                 found.setdefault(other.reading.page, set()).add("two_readings")
         for entity in self.entities:
-            # O leitor caro não trouxe um valor que o dígito prova: as duas leituras discordam.
-            if entity.read_by is not None:
+            # A linha que entrou não trouxe um valor que o dígito prova: as leituras discordam.
+            if entity.from_replaced is not None:
                 found.setdefault(entity.page, set()).add("two_readings")
         # O valor com dígito verificador prova a si mesmo, e o que falha já tem motivo.
         strong = self.run.strong if self.run is not None else None
@@ -1474,15 +1474,19 @@ class Result(_Frozen):
         """
         lines = self._lines
         key = entity.key
-        own = {lines[i].source for i in entity.chunk_ids if i in lines}
-        if entity.read_by is not None:
-            # O valor veio da leitura substituída, e não do leitor da linha que entrou.
-            own = {entity.read_by}
+
+        def readers(e: Entity) -> set[str]:
+            # O valor de uma linha substituída veio do leitor dela, e não do da linha que entrou.
+            if e.from_replaced is not None:
+                return {e.from_replaced}
+            return {lines[i].source for i in e.chunk_ids if i in lines}
+
+        own = readers(entity)
 
         def fact(
             kind: EvidenceKind, other: Entity, *, agrees: bool = True, source: str | None = None
         ) -> Evidence:
-            theirs = (lines[i].source for i in other.chunk_ids if i in lines)
+            theirs = readers(other)
             return Evidence(
                 kind=kind,
                 agrees=agrees,
@@ -1493,7 +1497,7 @@ class Result(_Frozen):
             )
 
         def elsewhere(other: Entity) -> bool:
-            return own.isdisjoint(lines[i].source for i in other.chunk_ids if i in lines)
+            return own.isdisjoint(readers(other))
 
         found: list[Evidence] = []
         if entity.state is not EntityState.WELL_FORMED:
@@ -1508,7 +1512,9 @@ class Result(_Frozen):
         found.extend(
             Evidence(
                 kind="other_reading",
-                agrees=other.reading.source in entity.also_read_by,
+                # A linha que saiu e trazia o valor concorda com ele: foi ela que o leu.
+                agrees=other.reading.source in entity.also_read_by
+                or (entity.from_replaced is not None and entity.is_in(other.reading.text)),
                 source=other.reading.source,
                 page=other.reading.page,
                 chunk_ids=(other.line,),
@@ -1788,7 +1794,11 @@ class Result(_Frozen):
                 parts.extend(
                     f"- {e.kind}: {e.value} · {e.state}"
                     + (f" (impresso assim: {e.printed})" if e.printed else "")
-                    + (f" (lido por {e.read_by}, na linha que saiu)" if e.read_by else "")
+                    + (
+                        f" (lido por {e.from_replaced}, na linha que saiu)"
+                        if e.from_replaced
+                        else ""
+                    )
                     + f" · {', '.join(refs[c] for c in e.chunk_ids)}"
                     for e in found.get(index, ())
                 )
