@@ -3936,7 +3936,10 @@ def test_a_checked_value_only_the_replaced_line_had_comes_out_as_an_entity():
         "text_layer",
     )
     assert set(cnpj.chunk_ids) <= _ids(result)
-    assert [o.reading.text for o in result.readings(cnpj) if o.replaced] == [_COMPANY]
+    gone = [o.reading for o in result.readings(cnpj) if o.replaced and cnpj.is_in(o.reading.text)]
+    assert [(c.text, c.source) for c in gone] == [(_COMPANY, "text_layer")], (
+        "a linha que saiu fica ao alcance, com o texto e a caixa"
+    )
     assert "two_readings" in result.review()[0]
     assert "lido por text_layer, na linha que saiu" in result.to_markdown(annotated=True)
 

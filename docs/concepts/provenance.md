@@ -217,9 +217,17 @@ aponta a linha que entrou no lugar, e a linha que saiu está em
 ```python
 for entity in result.entities:
     if entity.read_by is not None:
-        gone = [o.reading.text for o in result.readings(entity) if o.replaced]
-        print(entity.kind, entity.value, entity.read_by, gone)
+        gone = next(
+            o.reading
+            for o in result.readings(entity)
+            if o.replaced and entity.is_in(o.reading.text)
+        )
+        print(entity.kind, entity.value, entity.read_by, gone.text, gone.bbox)
 ```
+
+`gone` é a linha que saiu, inteira: o texto, a caixa e o leitor. Quem extrai
+valores do texto das linhas, e não de `Result.entities`, a acrescenta por
+conta própria, como linha à parte.
 
 A página aparece em `Result.review()` com `two_readings`: dois leitores
 discordam num valor que o dígito prova. O valor em reais não tem dígito
