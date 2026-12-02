@@ -8,6 +8,14 @@ Antes da 1.0.0, a API pode mudar numa versão menor.
 <!-- --8<-- [start:versoes] -->
 ## [Não lançado]
 
+### Corrigido
+
+- A linha da camada que entra no lugar da leitura por pixels só troca os pedaços dela: linhas no
+  mesmo sentido e na mesma fileira. Uma linha da camada com a caixa de um bloco, como a tarja que
+  a camada de OCR de uma digitalização junta ao texto ao lado, apagava as linhas do corpo lidas
+  pelo leitor caro dentro dela. Na `0.1.0.dev5` isso alcança a digitalização lida com
+  `trust_layer="always"` e relida pelo leitor caro, com `stamps=` pedido.
+
 ## [0.1.0.dev5] - 2026-12-01
 
 ### Adicionado
@@ -51,10 +59,6 @@ Antes da 1.0.0, a API pode mudar numa versão menor.
   qualquer leitura. Duas tarjas na mesma margem não misturam a assinatura de uma com a conferência
   da outra.
 - A tarja do e-SAJ cuja linha da assinatura termina com o carimbo de folha (`... . fls. 8`) casa.
-- A linha da camada que entra no lugar da leitura por pixels só troca os pedaços dela: linhas no
-  mesmo sentido e na mesma fileira. Uma linha da camada com a caixa de um bloco, como a tarja que
-  a camada de OCR de uma digitalização junta ao texto ao lado, apagava as linhas do corpo lidas
-  pelo leitor caro dentro dela.
 - O raster que a camada de texto deixa sem ler vai a cada leitor seguinte até um devolver linhas. Antes,
   só o primeiro tentava: um `StoredRead` sem a página, ou um leitor que falhava, deixava o corpo da
   digitalização sem leitura, com a página só com a tarja.
