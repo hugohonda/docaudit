@@ -1016,13 +1016,18 @@ def _is_vertical(box: BBox) -> bool:
     return box.y1 - box.y0 > box.x1 - box.x0
 
 
+def _has_direction(text: str) -> bool:
+    """Se o texto tem mais de um caractere: uma letra só não diz em que sentido foi escrita."""
+    return len("".join(text.split())) > 1
+
+
 def _is_strip(chunk: Chunk) -> bool:
     """A tarja da margem: uma linha de mais de um caractere escrita na vertical.
 
     Uma letra só não tem direção. O glifo é mais alto que largo, e o `x` de
     uma caixa de seleção repetido no meio da página pareceria tarja.
     """
-    return len("".join(chunk.text.split())) > 1 and _is_vertical(chunk.as_read())
+    return _has_direction(chunk.text) and _is_vertical(chunk.as_read())
 
 
 def _repeated_elsewhere(items: Sequence[Chunk], copy_of: Mapping[int, object]) -> set[str]:
@@ -1605,9 +1610,7 @@ def _runs_along(line: BBox, piece: Chunk) -> bool:
 
     Uma letra só não tem sentido, e acompanha qualquer linha.
     """
-    if len("".join(piece.text.split())) <= 1:
-        return True
-    return _is_vertical(piece.bbox) == _is_vertical(line)
+    return not _has_direction(piece.text) or _is_vertical(piece.bbox) == _is_vertical(line)
 
 
 def _one_row(line: BBox, pieces: Sequence[BBox]) -> bool:
@@ -1616,9 +1619,10 @@ def _one_row(line: BBox, pieces: Sequence[BBox]) -> bool:
     Os pedaços de uma linha ficam numa fileira só. As fileiras de um
     parágrafo ou de uma tabela não se sobrepõem nesse eixo.
     """
-    if _is_vertical(line):
-        return max((b.x0 for b in pieces), default=0.0) < min((b.x1 for b in pieces), default=1.0)
-    return max((b.y0 for b in pieces), default=0.0) < min((b.y1 for b in pieces), default=1.0)
+    low, high = ("x0", "x1") if _is_vertical(line) else ("y0", "y1")
+    return not pieces or max(getattr(b, low) for b in pieces) < min(
+        getattr(b, high) for b in pieces
+    )
 
 
 def _in_place_of_pixels(

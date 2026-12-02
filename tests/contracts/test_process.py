@@ -3847,8 +3847,6 @@ def test_the_stamp_of_a_scan_read_by_its_layer_survives_the_costly_reader():
 def test_a_layer_line_with_the_box_of_a_block_does_not_erase_the_rows_under_it():
     """A linha da camada cuja caixa cobre um bloco entra no resultado, e as fileiras lidas
     pelos pixels dentro dela ficam: elas não são pedaços dela."""
-    from docaudit.process import _in_place_of_pixels
-
     (page,) = load_pages(make_scanned_pdf(["x"]))
     rows = [
         Chunk.make(page, BBox(x0=0.6, y0=y, x1=0.9, y1=y + 0.02), "pixels", f"Parcela {n}")
@@ -3868,8 +3866,6 @@ def test_a_layer_line_with_the_box_of_a_block_does_not_erase_the_rows_under_it()
 def test_a_layer_line_replaces_the_pieces_of_the_same_row_and_direction():
     """Os pedaços da linha lidos pelos pixels saem para a linha da camada; a linha deitada
     que cruza uma linha em pé não é pedaço dela."""
-    from docaudit.process import _in_place_of_pixels
-
     (page,) = load_pages(make_scanned_pdf(["x"]))
     strip = Chunk.make(page, BBox(x0=0.95, y0=0.1, x1=0.97, y1=0.9), "text_layer", "tarja")
     pieces = [
