@@ -8,6 +8,8 @@ Antes da 1.0.0, a API pode mudar numa versão menor.
 <!-- --8<-- [start:versoes] -->
 ## [Não lançado]
 
+## [0.1.0.dev6] - 2026-12-01
+
 ### Corrigido
 
 - A linha da camada que entra no lugar da leitura por pixels só troca os pedaços dela: linhas no
@@ -374,7 +376,8 @@ com a página, a caixa e o leitor de origem.
   `Doubt` para uma sessão; `visualize` para a imagem com as caixas.
 - Cache de leituras em SQLite; nada sai da máquina sem `allow_external=True`.
 
-[Não lançado]: https://github.com/hugohonda/docaudit/compare/v0.1.0.dev5...HEAD
+[Não lançado]: https://github.com/hugohonda/docaudit/compare/v0.1.0.dev6...HEAD
+[0.1.0.dev6]: https://github.com/hugohonda/docaudit/compare/v0.1.0.dev5...v0.1.0.dev6
 [0.1.0.dev5]: https://github.com/hugohonda/docaudit/compare/f8dd449...v0.1.0.dev5
 [0.1.0.dev4]: https://github.com/hugohonda/docaudit/compare/v0.1.0.dev3...f8dd449
 [0.1.0.dev3]: https://github.com/hugohonda/docaudit/compare/v0.1.0.dev2...v0.1.0.dev3
