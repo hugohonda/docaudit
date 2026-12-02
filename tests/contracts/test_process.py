@@ -3884,3 +3884,90 @@ def test_a_layer_line_replaces_the_pieces_of_the_same_row_and_direction():
         "a linha que cruza fica, e os pedaços saem"
     )
     assert len(swapped) == 2
+
+
+class _SplitsLines:
+    """Leitor de pixels que devolve cada linha da camada em dois pedaços, trocando textos."""
+
+    external = False
+    output_version = "v1"
+    name = "pixels"
+
+    def __init__(self, halves: dict[str, tuple[str, str]]):
+        self.halves = halves
+
+    def read(self, view):
+        view.image()
+        out = []
+        for line in view.text_lines():
+            left, right = self.halves.get(line.text, (line.text, ""))
+            box = line.bbox
+            gap = (box.x0 + box.x1) / 2
+            out.append(
+                Chunk.make(view.page, box.model_copy(update={"x1": gap - 0.02}), self.name, left)
+            )
+            if right:
+                piece = box.model_copy(update={"x0": gap + 0.02})
+                out.append(Chunk.make(view.page, piece, self.name, right))
+        return out
+
+
+_COMPANY = "Empresa Exemplo Ltda CNPJ 11.222.333/0001-81 R$ 5.OO7,00"
+
+
+def test_a_checked_value_only_the_replaced_line_had_comes_out_as_an_entity():
+    """O leitor caro parte a linha, lê o valor em reais certo e perde um dígito do CNPJ. O texto
+    fica o dele, e o CNPJ que o dígito prova sai como entidade, com o leitor da linha que saiu."""
+    doc = make_scanned_pdf(["CPF 111.444.777-85", _COMPANY])
+    costly = _SplitsLines(
+        {_COMPANY: ("Empresa Exemplo Ltda CNPJ", "11.222.333/0001-8 R$ 5.007,00")}
+    )
+    result = process(
+        doc, policy="evidence", cheap=["text_layer"], strong=costly, trust_layer="always"
+    )
+    assert result.decisions[0].tier is Tier.STRONG
+    texts = [c.text for c in result.chunks]
+    assert "11.222.333/0001-8 R$ 5.007,00" in texts, "a leitura cara fica, com o valor em reais"
+    assert _COMPANY not in texts, "a linha da camada não volta ao texto"
+    (cnpj,) = [e for e in result.entities if e.kind == "CNPJ"]
+    assert (cnpj.value, cnpj.state, cnpj.from_replaced) == (
+        "11.222.333/0001-81",
+        EntityState.CONFIRMED,
+        "text_layer",
+    )
+    assert set(cnpj.chunk_ids) <= _ids(result)
+    gone = [o.reading for o in result.readings(cnpj) if o.replaced and cnpj.is_in(o.reading.text)]
+    assert [(c.text, c.source) for c in gone] == [(_COMPANY, "text_layer")], (
+        "a linha que saiu fica ao alcance, com o texto e a caixa"
+    )
+    assert "two_readings" in result.review()[0]
+    assert "lido por text_layer, na linha que saiu" in result.to_markdown(annotated=True)
+    facts = [(f.kind, f.agrees, f.source) for f in result.evidence(cnpj)]
+    assert ("check", True, "CNPJ") in facts
+    assert ("other_reading", True, "text_layer") in facts, "a linha que saiu concorda com o valor"
+    assert ("other_reading", False, "text_layer") not in facts
+
+
+def test_a_checked_value_the_costly_reader_kept_is_not_repeated():
+    """Quando a linha cara traz o valor conferido, ele sai uma vez só, do texto dela."""
+    doc = make_scanned_pdf(["CPF 111.444.777-85", _COMPANY])
+    costly = _SplitsLines(
+        {_COMPANY: ("Empresa Exemplo Ltda CNPJ", "11.222.333/0001-81 R$ 5.007,00")}
+    )
+    result = process(
+        doc, policy="evidence", cheap=["text_layer"], strong=costly, trust_layer="always"
+    )
+    (cnpj,) = [e for e in result.entities if e.kind == "CNPJ"]
+    assert cnpj.from_replaced is None
+    assert "two_readings" not in result.review().get(0, ())
+
+
+def test_an_amount_only_the_replaced_line_had_is_not_proven_and_does_not_come_back():
+    """O valor em reais não tem dígito verificador: o da linha que saiu não vira entidade."""
+    line = "Total R$ 1.234,56"
+    doc = make_scanned_pdf(["CPF 111.444.777-85", line])
+    costly = _SplitsLines({line: ("Total", "R$ 1.284,56")})
+    result = process(
+        doc, policy="evidence", cheap=["text_layer"], strong=costly, trust_layer="always"
+    )
+    assert not [e for e in result.entities if e.from_replaced is not None]
