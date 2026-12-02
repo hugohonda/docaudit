@@ -597,7 +597,10 @@ class _Left(NamedTuple):
 
 
 def _replace_read(
-    cheap: Sequence[Chunk], strong: Sequence[Chunk], displaced: dict[str, list[_Left]]
+    cheap: Sequence[Chunk],
+    strong: Sequence[Chunk],
+    displaced: dict[str, list[_Left]],
+    keep: Container[str] = (),
 ) -> tuple[list[Chunk], list[OtherReading]]:
     """A leitura cara no lugar da barata só onde a cara leu, e a barata que saiu.
 
@@ -615,7 +618,9 @@ def _replace_read(
 
     Fica também a linha barata de uma região que o leitor caro devolveu vazia,
     e a da margem, mesmo que tenha sido ela a disparar a escalada: ninguém a
-    releu.
+    releu. E fica a linha barata de `keep`, a que traz um valor conferido
+    pelo dígito que as linhas caras do lugar dela perderam: outra linha cara
+    que só encosta ali não a tira.
 
     Cada linha barata que saiu com outro texto vai ao lado da linha cara do
     mesmo lugar, a de maior interseção com ela. `displaced` recebe, por linha
@@ -626,7 +631,7 @@ def _replace_read(
     kept: list[Chunk] = []
     replaced: list[OtherReading] = []
     for c in cheap:
-        if covering := [s for s in strong if _same_place(c, s)]:
+        if c.id not in keep and (covering := [s for s in strong if _same_place(c, s)]):
             replaced += _replaced(max(covering, key=lambda s: s.bbox.intersection(c.bbox)), c)
             for s in covering:
                 displaced.setdefault(s.id, []).append(_Left(c.source, c.text))
@@ -1747,6 +1752,22 @@ def _layer_stage(
     return out
 
 
+def _pieces_of(line: Chunk, strong: Sequence[Chunk]) -> list[Chunk]:
+    """As linhas caras que leem a linha barata `line`: os pedaços dela, ou a que a cobre.
+
+    O leitor caro parte a página de outro jeito, e uma linha barata pode
+    voltar em dois pedaços, com o centro dela no vão entre eles. Os pedaços
+    são as linhas caras no mesmo lugar, escritas no sentido dela e todas na
+    mesma fileira. A linha barata com a caixa de um bloco cobre fileiras do
+    corpo, que não são pedaços dela: aí vale só a linha cara que contém o
+    centro dela.
+    """
+    same = [s for s in strong if _same_place(line, s) and _runs_along(line.bbox, s)]
+    if same and _one_row(line.bbox, [s.bbox for s in same]):
+        return same
+    return _covering(line.bbox, strong)
+
+
 def _rejected_strong(
     cheap: Sequence[Chunk],
     strong: Sequence[Chunk],
@@ -1759,7 +1780,10 @@ def _rejected_strong(
     A leitura cara passa pelas mesmas verificações que a barata, com o
     veredito da releitura por outra família. Uma linha cara que cobre uma
     linha barata com um valor que confere, e não traz esse valor, perdeu o
-    valor: fica a linha barata. Com uma verificação com `Check.bare`
+    valor: fica a linha barata. O leitor caro pode partir a linha barata em
+    pedaços. Num campo com dígito verificador, que prova o valor da linha
+    barata, o valor conta como trazido quando um dos pedaços o traz, e todos
+    saem quando nenhum traz (`_pieces_of`). Com uma verificação com `Check.bare`
     pedida, cujo nome vem em `bare`, o mesmo vale para o número com vírgula
     decimal e milhar no lugar, mesmo sem o `R$` na linha: numa tabela, o
     símbolo fica no cabeçalho ou na linha de cima, e a linha cara que lê o
@@ -1801,8 +1825,14 @@ def _rejected_strong(
             printed = {
                 "".join(v.split()): " ".join(v.split()) for v, ok in check.values(line) if ok
             }
-            for s in covering[line.id]:
-                if missing := [v for k, v in printed.items() if k not in carried[s.id]]:
+            if not printed:
+                continue
+            # O dígito verificador prova o valor da linha barata: vale conferir todos os
+            # pedaços em que o leitor caro a partiu. Sem ele, só a linha que a cobre.
+            pieces = _pieces_of(line, strong) if check.check.redundant else covering[line.id]
+            brought = set[str]().union(*(carried[s.id] for s in pieces))
+            if missing := [v for k, v in printed.items() if k not in brought]:
+                for s in pieces:
                     lose(line, s, check.field, missing[0])
                     notes[f"perdeu {check.name} que a leitura barata trazia"] = None
     amounts = {s.id: set(_BARE_AMOUNT.findall(s.text)) for s in strong}
@@ -2005,7 +2035,11 @@ def _strong_stage(
             refused = [s for s in read.strong if s.id in rejected]
             run.others.extend(_other_readings(fails, refused))
             run.others.extend(lost)
-            merged, replaced = _replace_read(cheap, accepted, run.displaced)
+            # A linha barata cujo valor as linhas caras perderam fica, seja qual for a outra
+            # linha cara no lugar dela.
+            proven = {c.field for c in checks if c.check.redundant}
+            won = {o.line for o in lost if o.check in proven}
+            merged, replaced = _replace_read(cheap, accepted, run.displaced, won)
             run.others.extend(replaced)
             # A linha barata que sobra fora das caixas do leitor caro fica
             # porque ninguém a releu. A linha mal decodificada é a exceção

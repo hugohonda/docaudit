@@ -49,6 +49,11 @@ Antes da 1.0.0, a API pode mudar numa versão menor.
   qualquer leitura. Duas tarjas na mesma margem não misturam a assinatura de uma com a conferência
   da outra.
 - A tarja do e-SAJ cuja linha da assinatura termina com o carimbo de folha (`... . fls. 8`) casa.
+- O valor conferido pelo dígito sobrevive ao leitor caro que parte a linha em pedaços. A regra
+  conferia só a linha cara sobre o centro da linha barata: com a linha partida em duas, o centro
+  cai no vão, nenhum pedaço era conferido, e a linha barata saía com o CNPJ que o leitor caro leu
+  sem um dígito. Os pedaços da mesma fileira passam a ser conferidos juntos, e a linha barata que
+  ganha fica, mesmo com outra linha cara encostada no lugar.
 - A linha da camada que entra no lugar da leitura por pixels só troca os pedaços dela: linhas no
   mesmo sentido e na mesma fileira. Uma linha da camada com a caixa de um bloco, como a tarja que
   a camada de OCR de uma digitalização junta ao texto ao lado, apagava as linhas do corpo lidas

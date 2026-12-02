@@ -3888,3 +3888,65 @@ def test_a_layer_line_replaces_the_pieces_of_the_same_row_and_direction():
         "a linha que cruza fica, e os pedaços saem"
     )
     assert len(swapped) == 2
+
+
+class _SplitsLines:
+    """Leitor de pixels que devolve cada linha da camada em dois pedaços, trocando textos."""
+
+    external = False
+    output_version = "v1"
+    name = "pixels"
+
+    def __init__(self, halves: dict[str, tuple[str, str]], extra: str | None = None):
+        self.halves, self.extra = halves, extra
+
+    def read(self, view):
+        view.image()
+        out = []
+        for line in view.text_lines():
+            left, right = self.halves.get(line.text, (line.text, ""))
+            box = line.bbox
+            gap = (box.x0 + box.x1) / 2
+            out.append(
+                Chunk.make(view.page, box.model_copy(update={"x1": gap - 0.02}), self.name, left)
+            )
+            if right:
+                piece = box.model_copy(update={"x0": gap + 0.02})
+                out.append(Chunk.make(view.page, piece, self.name, right))
+                if self.extra:
+                    # Uma marca solta, em pé, que só encosta na linha.
+                    tall = BBox(x0=piece.x1 - 0.01, y0=box.y0 - 0.03, x1=piece.x1, y1=box.y1 + 0.03)
+                    out.append(Chunk.make(view.page, tall, self.name, self.extra))
+        return out
+
+
+def test_a_checked_value_survives_a_costly_reader_that_splits_its_line_and_drops_a_digit():
+    """O leitor caro parte a linha em dois pedaços e perde o último dígito do CNPJ. O dígito
+    verificador prova a linha barata: ela fica, e os pedaços saem, mesmo com outra linha cara
+    encostada ali."""
+    company = "Empresa Exemplo Ltda CNPJ 11.222.333/0001-81"
+    doc = make_scanned_pdf(["CPF 111.444.777-85", company])
+    costly = _SplitsLines({company: ("Empresa Exemplo Ltda CNPJ", "11.222.333/0001-8")}, extra="77")
+    result = process(
+        doc, policy="evidence", cheap=["text_layer"], strong=costly, trust_layer="always"
+    )
+    assert result.decisions[0].tier is Tier.STRONG
+    assert [c.text for c in result.chunks if "CNPJ" in c.text] == [company]
+    assert [(e.kind, e.state) for e in result.entities if e.kind == "CNPJ"] == [
+        ("CNPJ", EntityState.CONFIRMED)
+    ]
+    assert not [c for c in result.chunks if c.text == "11.222.333/0001-8"]
+
+
+def test_a_costly_reader_that_splits_a_line_and_keeps_the_checked_value_replaces_it():
+    """Quando um dos pedaços traz o valor conferido, a leitura cara entra no lugar da barata."""
+    company = "Empresa Exemplo Ltda CNPJ 11.222.333/0001-81"
+    doc = make_scanned_pdf(["CPF 111.444.777-85", company])
+    costly = _SplitsLines({company: ("Empresa Exemplo Ltda CNPJ", "11.222.333/0001-81")})
+    result = process(
+        doc, policy="evidence", cheap=["text_layer"], strong=costly, trust_layer="always"
+    )
+    assert [c.text for c in result.chunks if c.source == "pixels" and "0001-81" in c.text] == [
+        "11.222.333/0001-81"
+    ]
+    assert not [c for c in result.chunks if c.text == company]
