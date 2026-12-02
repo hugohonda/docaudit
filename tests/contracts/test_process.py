@@ -3842,3 +3842,45 @@ def test_the_stamp_of_a_scan_read_by_its_layer_survives_the_costly_reader():
     assert (page.stamp.code, page.stamp.process) == ("AbCd1234", _OWN)
     assert set(page.stamp.chunk_ids) <= _ids(result)
     assert not [c for c in result.chunks if "confenr" in c.text]
+
+
+def test_a_layer_line_with_the_box_of_a_block_does_not_erase_the_rows_under_it():
+    """A linha da camada cuja caixa cobre um bloco entra no resultado, e as fileiras lidas
+    pelos pixels dentro dela ficam: elas não são pedaços dela."""
+    (page,) = load_pages(make_scanned_pdf(["x"]))
+    rows = [
+        Chunk.make(page, BBox(x0=0.6, y0=y, x1=0.9, y1=y + 0.02), "pixels", f"Parcela {n}")
+        for n, y in enumerate((0.2, 0.3, 0.4))
+    ]
+    block = Chunk.make(page, BBox(x0=0.55, y0=0.15, x1=0.98, y1=0.99), "text_layer", "tarja")
+    merged, swapped = _in_place_of_pixels(page, rows, [block], [])
+    assert [c.text for c in merged if c.source == "pixels"] == [
+        "Parcela 0",
+        "Parcela 1",
+        "Parcela 2",
+    ]
+    assert block.id in {c.id for c in merged}
+    assert swapped == []
+
+
+def test_a_layer_line_replaces_the_pieces_of_the_same_row_and_direction():
+    """Os pedaços da linha lidos pelos pixels saem para a linha da camada; a linha deitada
+    que cruza uma linha em pé não é pedaço dela."""
+    (page,) = load_pages(make_scanned_pdf(["x"]))
+    strip = Chunk.make(page, BBox(x0=0.95, y0=0.1, x1=0.97, y1=0.9), "text_layer", "tarja")
+    pieces = [
+        Chunk.make(page, BBox(x0=0.95, y0=0.1, x1=0.97, y1=0.45), "pixels", "tar"),
+        Chunk.make(page, BBox(x0=0.95, y0=0.5, x1=0.97, y1=0.9), "pixels", "ja"),
+    ]
+    merged, swapped = _in_place_of_pixels(page, pieces, [strip], [])
+    assert [c.text for c in merged] == ["tarja"]
+    assert len(swapped) == 2
+    across = Chunk.make(page, BBox(x0=0.9, y0=0.48, x1=0.99, y1=0.5), "pixels", "fls. 12")
+    merged, swapped = _in_place_of_pixels(page, [across], [strip], [])
+    assert {c.text for c in merged} == {"tarja", "fls. 12"}
+    assert swapped == []
+    merged, swapped = _in_place_of_pixels(page, [*pieces, across], [strip], [])
+    assert {c.text for c in merged} == {"tarja", "fls. 12"}, (
+        "a linha que cruza fica, e os pedaços saem"
+    )
+    assert len(swapped) == 2

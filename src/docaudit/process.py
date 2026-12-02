@@ -1016,13 +1016,18 @@ def _is_vertical(box: BBox) -> bool:
     return box.y1 - box.y0 > box.x1 - box.x0
 
 
+def _has_direction(text: str) -> bool:
+    """Se o texto tem mais de um caractere: uma letra só não diz em que sentido foi escrita."""
+    return len("".join(text.split())) > 1
+
+
 def _is_strip(chunk: Chunk) -> bool:
     """A tarja da margem: uma linha de mais de um caractere escrita na vertical.
 
     Uma letra só não tem direção. O glifo é mais alto que largo, e o `x` de
     uma caixa de seleção repetido no meio da página pareceria tarja.
     """
-    return len("".join(chunk.text.split())) > 1 and _is_vertical(chunk.as_read())
+    return _has_direction(chunk.text) and _is_vertical(chunk.as_read())
 
 
 def _repeated_elsewhere(items: Sequence[Chunk], copy_of: Mapping[int, object]) -> set[str]:
@@ -1600,6 +1605,26 @@ def _with_layer(
     return _in_place_of_pixels(page, lines, layer, redundant)
 
 
+def _runs_along(line: BBox, piece: Chunk) -> bool:
+    """Se `piece` é escrita no sentido de `line`: as duas em pé, ou as duas deitadas.
+
+    Uma letra só não tem sentido, e acompanha qualquer linha.
+    """
+    return not _has_direction(piece.text) or _is_vertical(piece.bbox) == _is_vertical(line)
+
+
+def _one_row(line: BBox, pieces: Sequence[BBox]) -> bool:
+    """Se `pieces` ficam na mesma fileira de `line`: todos se sobrepõem no eixo curto dela.
+
+    Os pedaços de uma linha ficam numa fileira só. As fileiras de um
+    parágrafo ou de uma tabela não se sobrepõem nesse eixo.
+    """
+    low, high = ("x0", "x1") if _is_vertical(line) else ("y0", "y1")
+    return not pieces or max(getattr(b, low) for b in pieces) < min(
+        getattr(b, high) for b in pieces
+    )
+
+
 def _in_place_of_pixels(
     page: Page, lines: Sequence[Chunk], layer: Sequence[Chunk], redundant: Sequence[Check]
 ) -> tuple[list[Chunk], list[OtherReading]]:
@@ -1613,6 +1638,13 @@ def _in_place_of_pixels(
     casos a da camada entra antes. Sem linha dos pixels no lugar, a da camada
     entra pela posição, e as que vêm seguidas assim ficam na ordem de
     `layer`, a ordem em que a tarja casou.
+
+    A linha da camada só troca o que é a mesma linha. O pedaço escrito em
+    outro sentido fica (`_runs_along`): a linha deitada que cruza a tarja em
+    pé não é pedaço dela. Os demais saem quando estão todos na mesma fileira
+    (`_one_row`). Uma linha da camada com a caixa de um bloco, como a tarja
+    que o OCR de terceiros junta ao texto ao lado, cobre fileiras do corpo:
+    ela entra, e o corpo fica.
     """
     if not layer:
         return list(lines), []
@@ -1630,8 +1662,11 @@ def _in_place_of_pixels(
             i
             for i in same
             if 2 * out[i].bbox.intersection(line.bbox) >= out[i].bbox.area
+            and _runs_along(line.bbox, out[i])
             and _confirmed_keys(redundant, page, [out[i]]) <= brought
         ]
+        if not _one_row(line.bbox, [out[i].bbox for i in gone]):
+            gone = []
         if same:
             at = min(same)
         elif after is not None:

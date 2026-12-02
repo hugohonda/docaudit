@@ -8,6 +8,14 @@ Antes da 1.0.0, a API pode mudar numa versão menor.
 <!-- --8<-- [start:versoes] -->
 ## [Não lançado]
 
+### Corrigido
+
+- A linha da camada que entra no lugar da leitura por pixels só troca os pedaços dela: linhas no
+  mesmo sentido e na mesma fileira. Uma linha da camada com a caixa de um bloco, como a tarja que
+  a camada de OCR de uma digitalização junta ao texto ao lado, apagava as linhas do corpo lidas
+  pelo leitor caro dentro dela. Na `0.1.0.dev5` isso alcança a digitalização lida com
+  `trust_layer="always"` e relida pelo leitor caro, com `stamps=` pedido.
+
 ## [0.1.0.dev5] - 2026-12-01
 
 ### Adicionado
