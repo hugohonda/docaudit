@@ -182,6 +182,10 @@ precisa conhecer antes de confiar num resultado.
   elemento fixo. Um carimbo que só uma página tem, dentro do cabeçalho,
   deixa o resto do cabeçalho dessa página sem marca. O cabeçalho e o rodapé
   de um formulário pré-impresso contam como elementos fixos.
+- **O motor do PP-OCR muda a leitura.** Com `engine="auto"`, o motor sai do
+  extra instalado, e o OpenVINO e o ONNX Runtime não devolvem as mesmas
+  linhas em toda página. Duas execuções só se comparam com o mesmo motor:
+  fixe `engine=` no leitor, e confira o motor em `Result.run.versions`.
 - **O leitor caro não prova erro do documento.** Numa página relida pelo
   leitor caro, o mesmo valor inválido nele e no leitor barato não vira
   `Entity.printed`: as linhas do leitor caro ficam fora dessa comparação.
