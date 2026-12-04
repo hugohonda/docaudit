@@ -50,8 +50,10 @@ precisa conhecer antes de confiar num resultado.
 - **A linha barata que o leitor caro não cobre fica no resultado.** Depois da
   leitura cara da página inteira, sai a linha barata que divide o lugar com
   uma linha cara. A que cai no vão entre duas linhas caras fica, mesmo sendo
-  um fragmento: ninguém a releu, e é assim que a tarja da margem sobrevive a
-  um leitor que a descarta. Na página que nenhum dos dois lê, como uma
+  um fragmento: ninguém a releu. Numa página sem camada de texto, é assim
+  que a tarja da margem sobrevive a um leitor que a descarta. Com camada, a
+  linha da tarja vem dela, com `stamps=`, e entra no lugar da linha lida
+  nos pixels, em qualquer leitor. Na página que nenhum dos dois lê, como uma
   tabela densa em letra miúda e baixa resolução, o leitor caro devolve
   poucas linhas, e os fragmentos da leitura barata ficam quase todos.
   `Result.read_by()` diz quais leitores deram linhas à página, e
@@ -180,6 +182,10 @@ precisa conhecer antes de confiar num resultado.
   elemento fixo. Um carimbo que só uma página tem, dentro do cabeçalho,
   deixa o resto do cabeçalho dessa página sem marca. O cabeçalho e o rodapé
   de um formulário pré-impresso contam como elementos fixos.
+- **O leitor caro não prova erro do documento.** Numa página relida pelo
+  leitor caro, o mesmo valor inválido nele e no leitor barato não vira
+  `Entity.printed`: as linhas do leitor caro ficam fora dessa comparação.
+  Só a releitura por `confirm=`, de outra família, e a camada de OCR provam.
 - **A folha depende do elemento fixo.** `Page.folha` procura o carimbo nas
   linhas marcadas como [elemento fixo](glossary.md#elemento-fixo), e a marca
   depende das outras páginas. Numa execução de uma página só, a folha fica
