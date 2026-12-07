@@ -8,6 +8,29 @@ Antes da 1.0.0, a API pode mudar numa versão menor.
 <!-- --8<-- [start:versoes] -->
 ## [Não lançado]
 
+## [0.1.0.dev7] - 2026-12-01
+
+### Adicionado
+
+- `Entity.from_replaced`: o valor conferido pelo dígito que só uma linha substituída trazia sai como
+  entidade. O leitor caro põe a linha dele no lugar da linha barata; quando a que saiu trazia um
+  CPF, CNPJ ou número CNJ que confere e nenhuma linha da página o traz, o valor sumia de
+  `Result.entities`. O texto da página não muda: fica a leitura do leitor caro. A entidade aponta a
+  linha que entrou no lugar, diz em `from_replaced` o leitor da linha que saiu, e a página entra em
+  `Result.review()` com `two_readings`. O valor em reais, sem dígito verificador, fica de fora.
+
+## [0.1.0.dev6] - 2026-12-01
+
+### Corrigido
+
+- A linha da camada que entra no lugar da leitura por pixels só troca os pedaços dela: linhas no
+  mesmo sentido e na mesma fileira. Uma linha da camada com a caixa de um bloco, como a tarja que
+  a camada de OCR de uma digitalização junta ao texto ao lado, apagava as linhas do corpo lidas
+  pelo leitor caro dentro dela. Na `0.1.0.dev5` isso alcança a digitalização lida com
+  `trust_layer="always"` e relida pelo leitor caro, com `stamps=` pedido.
+
+## [0.1.0.dev5] - 2026-12-01
+
 ### Adicionado
 
 - `StoredRead`, de `docaudit.backends.stored`, serve as linhas já guardadas de qualquer leitor,
@@ -75,6 +98,8 @@ Para quem usa o `AzureRead`:
   normalizada da linha. Depois disso, ela também é relida com `StoredRead`.
 
 ## [0.1.0.dev4] - 2026-11-27
+
+Esta versão não tem tag. Quem a usa a fixou pelo commit `dad638e`. A `0.1.0.dev5` a contém.
 
 ### Adicionado
 
@@ -159,7 +184,7 @@ Para quem usa o `AzureRead`:
   Eletrônico de São Paulo e duas formas de diário municipal; `process(gazettes=)` troca ou desliga.
   Páginas da mesma edição trazem a mesma `edition`, o que dá a unidade de publicação de um diário.
 
-### Mudado
+### Alterado
 
 - O PP-OCR lê em pé a página digitalizada de cabeça para baixo. Ele reconhece de novo, em
   meia-volta, as linhas deitadas mais largas; se a maioria lê melhor assim, lê a página girada e
@@ -211,6 +236,15 @@ Para quem usa o `AzureRead`:
 - O valor em reais sem `R$` e com ponto decimal, `4.329.30`, não casa mais o número logo depois de
   `nº` nem o seguido de hífen ou barra e dígito: `Proc. nº 533.505.49-00` é um número de processo,
   e saía como valor que falha a regra.
+
+- O valor em reais seguido de vírgula e espaço casa, como na prosa de uma decisão:
+  `R$ 1.552.710,35, atualizado até`. Só a vírgula seguida de letra ou dígito impede o casamento.
+
+- O valor em reais com a parte inteira de um dígito lida como letra, `R$ G,06`, casa e falha a
+  regra. Basta um dígito em qualquer parte do valor.
+
+- Na página com `/Rotate` de 90 ou 270 graus, as linhas da camada de texto saem na ordem em que a
+  folha foi escrita, e `reading_order` segue essa ordem.
 
 ### Ao subir da 0.1.0.dev2
 
@@ -362,8 +396,11 @@ com a página, a caixa e o leitor de origem.
   `Doubt` para uma sessão; `visualize` para a imagem com as caixas.
 - Cache de leituras em SQLite; nada sai da máquina sem `allow_external=True`.
 
-[Não lançado]: https://github.com/hugohonda/docaudit/compare/v0.1.0.dev4...HEAD
-[0.1.0.dev4]: https://github.com/hugohonda/docaudit/compare/v0.1.0.dev3...v0.1.0.dev4
+[Não lançado]: https://github.com/hugohonda/docaudit/compare/v0.1.0.dev7...HEAD
+[0.1.0.dev7]: https://github.com/hugohonda/docaudit/compare/v0.1.0.dev6...v0.1.0.dev7
+[0.1.0.dev6]: https://github.com/hugohonda/docaudit/compare/v0.1.0.dev5...v0.1.0.dev6
+[0.1.0.dev5]: https://github.com/hugohonda/docaudit/compare/dad638e...v0.1.0.dev5
+[0.1.0.dev4]: https://github.com/hugohonda/docaudit/compare/v0.1.0.dev3...dad638e
 [0.1.0.dev3]: https://github.com/hugohonda/docaudit/compare/v0.1.0.dev2...v0.1.0.dev3
 [0.1.0.dev2]: https://github.com/hugohonda/docaudit/compare/v0.1.0.dev1...v0.1.0.dev2
 [0.1.0.dev1]: https://github.com/hugohonda/docaudit/compare/v0.1.0.dev0...v0.1.0.dev1

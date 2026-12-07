@@ -14,9 +14,15 @@ o mesmo arquivo com o interpretador de cada uma e passe as duas saídas a
 python bench/compare.py antes.json depois.json
 ```
 
-O que decide uma mudança são os contadores: a tarja, a folha e as entidades de
-cada página, e quantas vezes a camada foi lida e a página renderizada. O
-relógio fica na saída, mas varia com a carga da máquina.
+O que decide uma mudança são os contadores: a tarja, a folha, as entidades e as
+linhas de cada página, e quantas vezes a camada foi lida e a página
+renderizada. O relógio fica na saída, mas varia com a carga da máquina.
+
+Uma amostra ao acaso de documentos sai quase toda nato-digital. `--per-substrate N`
+sorteia até N páginas de cada substrato, com `--seed`, para a digitalização
+entrar na medida. `--options arquivo.py` lê as opções de `process()` do
+dicionário `OPTIONS` desse arquivo, quando elas pedem uma instância: um leitor
+com pesos próprios, uma política com outros sinais.
 
 A saída traz o nome de cada arquivo medido. Ela é de quem mediu e não entra
 no repositório.
@@ -26,7 +32,9 @@ from __future__ import annotations
 
 import argparse
 import json
+import random
 import resource
+import runpy
 import sys
 import time
 from collections import Counter
@@ -36,7 +44,7 @@ from typing import Any
 import docaudit
 from docaudit import pdf as _pdf
 
-__all__ = ["measure", "measure_document"]
+__all__ = ["measure", "measure_document", "sample"]
 
 
 class _Calls:
@@ -79,34 +87,42 @@ def _gazette(page: Any) -> str | None:
     return None if gazette is None else gazette.edition
 
 
-def measure_document(path: Path, options: dict[str, Any]) -> dict[str, Any]:
-    """O que `process(path, **options)` produziu, página a página, e o que gastou."""
+def measure_document(
+    path: Path, options: dict[str, Any], pages: list[int] | None = None
+) -> dict[str, Any]:
+    """O que `process(path, **options)` produziu, página a página, e o que gastou.
+
+    `pages` restringe a medida a esses índices do documento.
+    """
     started = time.perf_counter()
     with _Calls("drawn_lines_of") as layer, _Calls("pixels_of") as renders:
-        result = docaudit.process(path, **options)
+        if pages is None:
+            result = docaudit.process(path, **options)
+        else:
+            result = docaudit.process(path, **options, pages=pages)
     seconds = time.perf_counter() - started
 
     decisions = {d.page: d for d in result.decisions}
-    sources: dict[int, set[str]] = {}
-    lines: Counter[int] = Counter()
+    sources: dict[int, Counter[str]] = {}
     for chunk in result.chunks:
-        sources.setdefault(chunk.page, set()).add(chunk.source)
-        lines[chunk.page] += 1
+        sources.setdefault(chunk.page, Counter())[chunk.source] += 1
     entities: dict[int, Counter[str]] = {}
     for entity in result.entities:
         entities.setdefault(entity.page, Counter())[f"{entity.kind}:{entity.state.value}"] += 1
 
-    pages: list[dict[str, Any]] = []
+    measured: list[dict[str, Any]] = []
     for page in result.pages:
         decision = decisions.get(page.index)
-        pages.append(
+        by_source = sources.get(page.index, Counter())
+        measured.append(
             {
                 "index": page.index,
                 "substrate": page.substrate.value,
                 "tier": None if decision is None else decision.tier.value,
                 "seconds": {} if decision is None else dict(decision.seconds),
-                "sources": sorted(sources.get(page.index, ())),
-                "lines": lines[page.index],
+                "sources": sorted(by_source),
+                "lines": sum(by_source.values()),
+                "lines_by_source": dict(sorted(by_source.items())),
                 "stamp": _stamp(page),
                 "folha": _folha(page),
                 "gazette": _gazette(page),
@@ -115,7 +131,7 @@ def measure_document(path: Path, options: dict[str, Any]) -> dict[str, Any]:
                 "renders": renders.by_page[page.index],
             }
         )
-    return {"pages": pages, "spent": result.spent.model_dump(), "seconds": round(seconds, 3)}
+    return {"pages": measured, "spent": result.spent.model_dump(), "seconds": round(seconds, 3)}
 
 
 def _described(value: Any) -> Any:
@@ -131,16 +147,49 @@ def _peak_rss_mb() -> float:
     return round(peak / (1024 * 1024 if sys.platform == "darwin" else 1024), 1)
 
 
-def measure(paths: dict[str, Path], options: dict[str, Any]) -> dict[str, Any]:
+def sample(paths: dict[str, Path], per_substrate: int, seed: int) -> dict[str, list[int]]:
+    """Até `per_substrate` páginas de cada substrato, sorteadas entre as de `paths`.
+
+    O substrato vem de `pages_of`, que não renderiza nem lê a página. O
+    sorteio depende só de `seed` e dos nomes: duas versões do pacote que
+    classificam igual medem as mesmas páginas. Devolve, por documento, os
+    índices sorteados; o documento sem página sorteada fica de fora.
+    """
+    by_substrate: dict[str, list[tuple[str, int]]] = {}
+    for name, path in sorted(paths.items()):
+        try:
+            # Só o substrato: `load_pages` leria o arquivo inteiro para o id do documento.
+            with _pdf.opened(path) as handle:
+                classified = _pdf.pages_of(handle, "")
+        except docaudit.DocumentError:
+            continue
+        for page in classified:
+            by_substrate.setdefault(page.substrate.value, []).append((name, page.index))
+    chosen: dict[str, list[int]] = {}
+    for substrate, units in by_substrate.items():
+        picked = random.Random(f"{seed}:{substrate}").sample(units, min(per_substrate, len(units)))
+        for name, index in picked:
+            chosen.setdefault(name, []).append(index)
+    return {name: sorted(indices) for name, indices in chosen.items()}
+
+
+def measure(
+    paths: dict[str, Path],
+    options: dict[str, Any],
+    pages: dict[str, list[int]] | None = None,
+) -> dict[str, Any]:
     """A medida de cada PDF de `paths`, pelo nome dele, com a versão do pacote e as opções usadas.
 
     O arquivo que `process()` recusa como documento fica na saída com o erro, e a
     medida segue. Uma opção recusada vale para todos e interrompe a medida.
+    Com `pages`, mede só os documentos e os índices dele, como `sample` os devolve.
     """
     documents: list[dict[str, Any]] = []
     for name, path in paths.items():
+        if pages is not None and name not in pages:
+            continue
         try:
-            measured = measure_document(path, options)
+            measured = measure_document(path, options, None if pages is None else pages[name])
         except docaudit.DocumentError as exc:
             measured = {"pages": [], "error": f"{type(exc).__name__}: {exc}"}
         documents.append({"name": name, **measured})
@@ -180,6 +229,8 @@ def _options(args: argparse.Namespace) -> dict[str, Any]:
             options[key] = value
     if args.workers != 1:
         options["workers"] = args.workers
+    if args.options is not None:
+        options.update(runpy.run_path(str(args.options))["OPTIONS"])
     return options
 
 
@@ -198,6 +249,11 @@ def _parser() -> argparse.ArgumentParser:
     parser.add_argument("--reread", choices=["page", "region"])
     parser.add_argument("--dpi", type=int)
     parser.add_argument("--workers", type=int, default=1)
+    parser.add_argument(
+        "--options", type=Path, help="arquivo Python com o dicionário OPTIONS de process()"
+    )
+    parser.add_argument("--per-substrate", type=int, help="páginas sorteadas de cada substrato")
+    parser.add_argument("--seed", type=int, default=0, help="a semente do sorteio")
     return parser
 
 
@@ -208,10 +264,13 @@ def main(argv: list[str] | None = None) -> int:
     if not paths:
         print("nenhum PDF encontrado", file=sys.stderr)
         return 2
-    measured = measure(paths, _options(args))
+    pages = None
+    if args.per_substrate is not None:
+        pages = sample(paths, args.per_substrate, args.seed)
+    measured = measure(paths, _options(args), pages)
     args.output.write_text(json.dumps(measured, indent=1, ensure_ascii=False) + "\n")
-    pages = sum(len(d["pages"]) for d in measured["documents"])
-    print(f"{len(paths)} documento(s), {pages} página(s): {args.output}")
+    count = sum(len(d["pages"]) for d in measured["documents"])
+    print(f"{len(measured['documents'])} documento(s), {count} página(s): {args.output}")
     return 0
 
 
