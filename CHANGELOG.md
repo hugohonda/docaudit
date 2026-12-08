@@ -8,6 +8,14 @@ Antes da 1.0.0, a API pode mudar numa versão menor.
 <!-- --8<-- [start:versoes] -->
 ## [Não lançado]
 
+### Corrigido
+
+- PP-OCR com `engine="openvino"`: as threads de inferência não ficam mais presas aos primeiros
+  núcleos da máquina. No Linux o OpenVINO prende por padrão; com vários processos na mesma máquina,
+  cada um com poucas threads, todos disputavam os mesmos núcleos e o resto ficava parado. Medido com
+  12 processos de 2 threads num nó de 16 núcleos: 634 ms por inferência do detector com as threads
+  presas, 80 ms soltas. O texto lido não muda.
+
 ## [0.1.0.dev7] - 2026-12-01
 
 ### Adicionado

@@ -102,6 +102,28 @@ def test_openvino_sessions_are_built_without_the_shape_cache():
     assert "CPU_RUNTIME_CACHE_CAPACITY" not in config.get_config()
 
 
+def test_openvino_does_not_pin_its_threads_to_the_first_cores(monkeypatch):
+    """Vários processos na mesma máquina não disputam os mesmos núcleos."""
+    pytest.importorskip("rapidocr")
+    pytest.importorskip("openvino")
+    device = pytest.importorskip("rapidocr.inference_engine.openvino.device_config")
+    seen = []
+
+    class StopAtLoadError(Exception):
+        pass
+
+    def capture(engine):
+        seen.append(device.CPUConfig(engine.cfg.EngineConfig.openvino).get_config())
+        raise StopAtLoadError
+
+    monkeypatch.setattr("rapidocr.main.RapidOCR._load_det_model", capture)
+    with pytest.raises(StopAtLoadError):
+        PPOCR(engine="openvino", threads=2).prepare()
+    (config,) = seen
+    assert config["ENABLE_CPU_PINNING"] == "False"
+    assert config["INFERENCE_NUM_THREADS"] == "2"
+
+
 def test_a_missing_weight_stops_at_load_and_not_page_by_page(monkeypatch):
     """A falha de download não é da página: sobe de `prepare`, sem virar `RuntimeError`."""
     pytest.importorskip("rapidocr")

@@ -465,6 +465,12 @@ class PPOCR:
 
                 params["Det.engine_type"] = params["Rec.engine_type"] = EngineType.OPENVINO
                 threads = "EngineConfig.openvino.inference_num_threads"
+                # O OpenVINO, no Linux, prende as threads de inferência aos primeiros núcleos da
+                # máquina. Vários processos na mesma máquina, cada um com poucas threads,
+                # disputam esses núcleos e deixam os outros parados: 12 processos de 2 threads
+                # num nó de 16 núcleos leram 8 vezes mais devagar (634 ms contra 80 ms por
+                # inferência do detector). O escalonador do sistema reparte melhor.
+                params["EngineConfig.openvino.enable_cpu_pinning"] = False
             if (count := self.threads if self.threads is not None else process_cpus()) is not None:
                 params[threads] = count
             if self.engine == "cuda":
