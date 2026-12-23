@@ -84,12 +84,6 @@ class FakeOCR:
         ]
 
 
-@pytest.fixture
-def scanned_doc():
-    """Cinco páginas sem texto: o caso que o padrão just-in-time não cobre."""
-    return make_pdf(*[EMPTY_PAGE] * 5)
-
-
 def test_text_layer_wins_the_cascade_on_born_digital():
     """Cascata declarativa: a camada de texto aceita a página e o OCR nem é chamado."""
     ocr = FakeOCR()
