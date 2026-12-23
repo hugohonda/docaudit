@@ -37,7 +37,7 @@ import threading
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, Literal, NamedTuple, get_args
 
-from docaudit.backends import process_cpus
+from docaudit.backends import disable_engine_telemetry, process_cpus
 from docaudit.cache import default_cache_path
 from docaudit.types import BBox, Chunk, Read
 
@@ -50,6 +50,9 @@ if TYPE_CHECKING:
     from docaudit.types import Page, Turn
 
 __all__ = ["PPOCR", "turned"]
+
+# Antes de qualquer import do motor neste módulo.
+disable_engine_telemetry()
 
 _ENGINE = threading.Lock()
 """Serializa a carga e a inferência do RapidOCR.
