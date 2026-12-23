@@ -6,6 +6,7 @@ usam, como no pacote.
 
 from __future__ import annotations
 
+import socket
 import zlib
 from collections.abc import Sequence
 from contextlib import contextmanager
@@ -358,3 +359,34 @@ def blank_view():
     """Uma página em branco: nenhum leitor pode inventar texto nela."""
     with _view_over(make_pdf(EMPTY_PAGE)) as view:
         yield view
+
+
+@pytest.fixture
+def scanned_doc():
+    """Cinco páginas sem texto: o caso que o padrão just-in-time não cobre."""
+    return make_pdf(*[EMPTY_PAGE] * 5)
+
+
+@pytest.fixture
+def no_network(monkeypatch) -> list[str]:
+    """Recusa conexão e resolução de nome pelo `socket` do Python, e devolve as tentativas.
+
+    Quem lê pode engolir o `OSError`: o teste confere a lista, que fica. A
+    resolução do nome entra porque vem antes da conexão. Numa máquina sem
+    rede ela falha primeiro, e a tentativa de conectar nem chegaria ao `connect`.
+    Um subprocesso e uma biblioteca nativa que abra o próprio socket não passam
+    por aqui.
+    """
+    attempts: list[str] = []
+
+    def refuse(name: str):
+        def refused(*args, **kwargs):
+            attempts.append(name)
+            raise OSError(f"rede desligada pelo teste: {name}")
+
+        return refused
+
+    monkeypatch.setattr(socket.socket, "connect", refuse("connect"))
+    monkeypatch.setattr(socket, "create_connection", refuse("create_connection"))
+    monkeypatch.setattr(socket, "getaddrinfo", refuse("getaddrinfo"))
+    return attempts
