@@ -374,8 +374,8 @@ def no_network(monkeypatch) -> list[str]:
     Quem lê pode engolir o `OSError`: o teste confere a lista, que fica. A
     resolução do nome entra porque vem antes da conexão. Numa máquina sem
     rede ela falha primeiro, e a tentativa de conectar nem chegaria ao `connect`.
-    Um subprocesso e uma biblioteca nativa que abra o próprio socket não passam
-    por aqui.
+    Um subprocesso, uma biblioteca nativa que abra o próprio socket e um envio
+    por UDP sem conexão (`sendto`) não passam por aqui.
     """
     attempts: list[str] = []
 
@@ -386,7 +386,8 @@ def no_network(monkeypatch) -> list[str]:
 
         return refused
 
-    monkeypatch.setattr(socket.socket, "connect", refuse("connect"))
-    monkeypatch.setattr(socket, "create_connection", refuse("create_connection"))
-    monkeypatch.setattr(socket, "getaddrinfo", refuse("getaddrinfo"))
+    for name in ("connect", "connect_ex"):
+        monkeypatch.setattr(socket.socket, name, refuse(name))
+    for name in ("create_connection", "getaddrinfo", "gethostbyname", "gethostbyname_ex"):
+        monkeypatch.setattr(socket, name, refuse(name))
     return attempts

@@ -49,12 +49,20 @@ def _connect_by_socket():
         s.connect(("127.0.0.1", 9))
 
 
+def _connect_by_error_code():
+    with socket.socket() as s:
+        s.connect_ex(("127.0.0.1", 9))
+
+
 @pytest.mark.parametrize(
     ("connect", "seen"),
     [
         (_connect_by_socket, "connect"),
+        (_connect_by_error_code, "connect_ex"),
         (lambda: socket.create_connection(("127.0.0.1", 9)), "create_connection"),
         (lambda: socket.getaddrinfo("exemplo.invalid", 443), "getaddrinfo"),
+        (lambda: socket.gethostbyname("exemplo.invalid"), "gethostbyname"),
+        (lambda: socket.gethostbyname_ex("exemplo.invalid"), "gethostbyname_ex"),
     ],
 )
 def test_a_reader_that_connects_is_seen(no_network, scanned_doc, connect, seen):
