@@ -3,10 +3,13 @@
 import re
 
 import pytest
+from examples import demonstrate
 from examples.demonstrate import CASES, Outcome, build_document, main, outcome, read_stored, report
+from tests.support import make_scanned_pdf
 
+from docaudit import process
 from docaudit.backends.stored import StoredRead
-from docaudit.types import EntityState
+from docaudit.types import BBox, Chunk, EntityState
 
 WHOLE_CPF = re.compile(r"\d{3}\.?\d{3}\.?\d{3}-?\d{2}")
 
@@ -148,3 +151,87 @@ def test_the_output_promises_nothing_it_does_not_show(shown):
     text = shown().lower()
     words = ("anonimiza", "garante", "prova", "vezes", "conexões")
     assert not [word for word in words if word in text]
+
+
+def _reader(name: str, text: str, box: BBox) -> StoredRead:
+    """Um leitor que serve uma linha só, em `box`."""
+    return StoredRead(name, "1", lambda page: [Chunk.make(page, box, name, text)])
+
+
+def test_a_value_only_the_replaced_line_had_is_not_credited_to_the_line_that_entered():
+    box = BBox(x0=0.1, y0=0.1, x1=0.9, y1=0.13)
+    first = _reader("leitor-a", "CNPJ 11.222.333/0001-81 CPF 529.982.247-26", box)
+    second = _reader("leitor-b", "CNPJ 11.222.333/0001-8 CPF 529.982.247-25", box)
+    result = process(make_scanned_pdf(), policy="evidence", cheap=[first], confirm=second)
+    text = "\n".join(report(result, [first, second], stored=False, show_values=True))
+    assert "leitor-a leu 11.222.333/0001-81 (confere); leitor-b leu outra coisa" in text
+
+
+def test_an_amount_the_hidden_layer_reads_otherwise_leaves_the_page_without_a_verdict():
+    document = make_scanned_pdf(["Total R$ 1.234,56"])
+    layer = process(document, policy="all_cheap", cheap=["text_layer"], trust_layer="always")
+    reader = _reader("leitor-a", "Total R$ 1.284,56", layer.chunks[0].bbox)
+    result = process(document, policy="evidence", cheap=[reader])
+    assert outcome(result, 0) is Outcome.UNDECIDED
+    text = _block("\n".join(report(result, [reader], stored=False)), "2. Verificação")
+    assert "outro leitor leu outro valor no mesmo lugar: página(s) 1" in text
+
+
+def test_the_fictitious_page_has_only_letters_the_default_font_draws():
+    assert all(line.isascii() for line in demonstrate._lines(0, CASES[0].printed))
+
+
+@pytest.mark.parametrize("cause", [None, OSError("sem rede")])
+def test_an_engine_that_does_not_load_ends_with_a_message(monkeypatch, capsys, cause):
+    """A instalação quebrada chega como `ImportError`; o download, com tipo próprio e a causa."""
+
+    def fail(_document):
+        raise (ImportError if cause is None else Exception)("o motor não carregou") from cause
+
+    monkeypatch.setattr(demonstrate, "read_live", fail)
+    assert main([]) == 2
+    assert "o motor não carregou" in capsys.readouterr().err
+
+
+@pytest.mark.parametrize(
+    ("first", "second", "said"),
+    [
+        (
+            ["R$ 1.O00,00"],
+            ["R$ 1.000,00"],
+            "leitor-a leu R$ 1.O00,00 (não confere); leitor-b leu R$ 1.000,00 (só a forma confere)",
+        ),
+        (
+            ["R$ 1.O00,00"],
+            ["R$ 7.000,00"],
+            "leitor-a leu R$ 1.O00,00 (não confere); leitor-b leu R$ 7.000,00 (só a forma confere)",
+        ),
+        (
+            ["R$", "1.O00,00"],
+            ["R$", "1.O00,00"],
+            "leitor-a leu R$ 1.O00,00 (não confere); leitor-b leu R$ 1.O00,00 (não confere)",
+        ),
+    ],
+    ids=["corrigido", "outro valor", "partido em duas linhas"],
+)
+def test_the_verification_says_what_each_reader_read_of_an_amount(first, second, said):
+    """O valor em reais não tem dígito verificador: a leitura bem escrita só tem a forma certa."""
+
+    def reader(name: str, texts: list[str]) -> StoredRead:
+        boxes = [BBox(x0=0.1 + 0.3 * i, y0=0.1, x1=0.3 + 0.3 * i, y1=0.13) for i in range(2)]
+        return StoredRead(
+            name,
+            "1",
+            lambda page: [
+                Chunk.make(page, box, name, text, reading_order=i)
+                for i, (box, text) in enumerate(zip(boxes, texts, strict=False))
+            ],
+        )
+
+    readers = [reader("leitor-a", first), reader("leitor-b", second)]
+    result = process(make_scanned_pdf(), policy="evidence", cheap=readers[:1], confirm=readers[1])
+    text = _block(
+        "\n".join(report(result, readers, stored=False, show_values=True)), "2. Verificação"
+    )
+    assert said in text
+    assert "sem valor que a regra confirme ou acuse" not in text

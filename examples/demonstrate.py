@@ -18,7 +18,9 @@ uv run just demo documento.pdf
 A saída é um exemplo, e não uma medida. Os valores saem mascarados: de um CPF
 ou CNPJ ficam à vista os dois dígitos verificadores, que mostram em que duas
 leituras diferem. `--show-values` mostra os valores inteiros, menos no
-inventário. Nada é gravado em disco por este comando.
+inventário. O comando não grava o resultado em disco. Com leitores reais, o
+Tesseract escreve a imagem da página num arquivo temporário e o apaga, e o PP-OCR
+guarda os pesos que baixa na primeira leitura.
 """
 
 from __future__ import annotations
@@ -76,7 +78,7 @@ _MEANING = {
     Outcome.CONFIRMED: "o valor lido confere",
     Outcome.CORRECTED: "a outra leitura trouxe, no mesmo lugar, um valor que confere",
     Outcome.PRINTED: "o valor que não confere é tomado como impresso assim",
-    Outcome.UNDECIDED: "nada explicou a falha: a página pede um leitor caro ou uma pessoa",
+    Outcome.UNDECIDED: "nada resolveu a dúvida: a página pede um leitor caro ou uma pessoa",
     Outcome.NO_ALERT: "nenhum valor falhou, e isso não quer dizer que a leitura está certa",
 }
 
@@ -86,8 +88,11 @@ _TOPS = (0.10, 0.16, 0.24)
 
 
 def _lines(index: int, value: str) -> tuple[str, ...]:
-    """As linhas de uma página fictícia, uma por posição de `_TOPS`."""
-    return ("DOCUMENTO FICTÍCIO", f"Página {index + 1} de {len(CASES)}", f"CPF: {value}")
+    """As linhas de uma página fictícia, uma por posição de `_TOPS`.
+
+    O texto não leva acento: a fonte padrão do Pillow não tem essas letras.
+    """
+    return ("DOCUMENTO INVENTADO", f"Caso {index + 1} de {len(CASES)}", f"CPF: {value}")
 
 
 def build_document() -> bytes:
@@ -138,8 +143,15 @@ def read_live(document: Path | bytes) -> tuple[Result, list[Reader]]:
 
     cheap: list[Reader] = [TextLayerReader(), PPOCR(engine="onnxruntime")]
     second = TesseractOCR()
+    # Perguntar a versão acusa o binário que falta antes da leitura barata do documento inteiro.
+    _ = second.output_version
     result = process(document, policy="evidence", cheap=cheap, confirm=second, spans=True)
     return result, [*cheap, second]
+
+
+def _disagreeing(result: Result) -> set[int]:
+    """As páginas em que outro leitor leu outro valor no lugar de um que não falha."""
+    return {o.reading.page for o in result.others if o.check is not None}
 
 
 def outcome(result: Result, page: int) -> Outcome:
@@ -153,6 +165,8 @@ def outcome(result: Result, page: int) -> Outcome:
     decision = next(d for d in result.decisions if d.page == page)
     # A página encaminhada sem valor que falha, como a de leitura vazia, também fica sem veredito.
     if decision.tier is Tier.STRONG or decision.incomplete or any(not e.printed for e in failed):
+        return Outcome.UNDECIDED
+    if page in _disagreeing(result):
         return Outcome.UNDECIDED
     if failed:
         return Outcome.PRINTED
@@ -199,25 +213,58 @@ def _reading(result: Result, stored: bool, show_values: bool) -> list[str]:
     return out
 
 
+def _check_of(entity: Entity) -> FailsCheck:
+    """A verificação do campo de um valor."""
+    return FailsCheck(next(c for c in DEFAULT_ENTITIES if c.name == entity.kind))
+
+
+def _corrected(result: Result, entity: Entity) -> bool:
+    """Se a linha do valor entrou no lugar de outra em que um valor do mesmo campo falhava."""
+    values = _check_of(entity).values
+    return any(
+        not valid
+        for other in result.readings(entity)
+        if other.replaced
+        for _, valid in values(other.reading)
+    )
+
+
 def _checked(result: Result, entity: Entity, show_values: bool) -> list[str]:
     """As leituras de um valor, na ordem em que foram feitas, e se cada uma confere."""
-    check = next(c for c in DEFAULT_ENTITIES if c.name == entity.kind)
-    source = next(c.source for c in result.chunks if c.id == entity.chunk_ids[0])
-    others = result.readings(entity)
+    check = _check_of(entity)
+    line = next(c for c in result.chunks if c.id == entity.chunk_ids[0])
+    own = [(entity.value, entity.state is not EntityState.FAILED)]
+
+    def values(chunks: Iterable[Chunk]) -> list[tuple[str, bool]]:
+        # Um valor pode quebrar entre linhas: as de um leitor são vistas juntas, uma vez cada.
+        lines = list({c.id: c for c in chunks}.values())
+        whole = lines[0].model_copy(update={"text": "\n".join(c.text for c in lines)})
+        # `FailsCheck.values` não vê o valor que só o rótulo distingue.
+        return check.values(whole) or (own if entity.is_in(whole.text) else [])
+
+    def others(replaced: bool) -> list[tuple[str, list[tuple[str, bool]]]]:
+        read: dict[str, list[Chunk]] = {}
+        for other in result.readings(entity):
+            if other.replaced is replaced:
+                read.setdefault(other.reading.source, []).append(other.reading)
+        return [(source, values(chunks)) for source, chunks in read.items()]
+
+    def says(value: str, valid: bool) -> str:
+        if not valid:
+            return "não confere"
+        return "confere" if check.check.proves(value) else "só a forma confere"
+
     readings = [
-        *((o.reading.source, FailsCheck(check).values(o.reading)) for o in others if o.replaced),
-        (source, [(entity.value, entity.state is not EntityState.FAILED)]),
-        *(
-            (o.reading.source, FailsCheck(check).values(o.reading))
-            for o in others
-            if not o.replaced
-        ),
+        *others(replaced=True),
+        # O valor que veio de uma linha substituída não está na linha que entrou no lugar.
+        (line.source, own if entity.from_replaced is None else values([line])),
+        *others(replaced=False),
     ]
     out: list[str] = []
-    for reader, values in readings:
+    for reader, read in readings:
         found = [
-            f"{_shown(entity.kind, value, show_values)} ({'confere' if valid else 'não confere'})"
-            for value, valid in values
+            f"{_shown(entity.kind, ' '.join(value.split()), show_values)} ({says(value, valid)})"
+            for value, valid in read
         ]
         out.append(f"{reader} leu {', '.join(found) or 'outra coisa'}")
     return out
@@ -225,7 +272,11 @@ def _checked(result: Result, entity: Entity, show_values: bool) -> list[str]:
 
 def _verification(result: Result, show_values: bool) -> list[str]:
     out = ["a regra do campo, como o dígito verificador do CPF, confere o valor lido"]
-    checked = [e for e in result.entities if e.state is not EntityState.WELL_FORMED]
+    checked = [
+        e
+        for e in result.entities
+        if e.state is not EntityState.WELL_FORMED or _corrected(result, e)
+    ]
     out += [
         f"página {e.page + 1}: {e.kind}: {'; '.join(_checked(result, e, show_values))}"
         for e in checked
@@ -233,6 +284,8 @@ def _verification(result: Result, show_values: bool) -> list[str]:
     without = {p.index for p in result.pages} - {e.page for e in checked}
     if without:
         out.append(f"sem valor que a regra confirme ou acuse: página(s) {_pages(without)}")
+    if doubted := _disagreeing(result):
+        out.append(f"outro leitor leu outro valor no mesmo lugar: página(s) {_pages(doubted)}")
     # A mensagem do leitor pode trazer texto da página: ela fica no aviso, e aqui vai só a página.
     broken = [d.page for d in result.decisions if d.failures]
     if broken:
@@ -279,7 +332,7 @@ def _cost(
     undecided = sum(e.state is EntityState.FAILED and not e.printed for e in result.entities)
     out = [
         f"páginas lidas pelo leitor barato: {spent.pages_cheap}",
-        f"páginas relidas por outro leitor: {spent.pages_confirmed}",
+        f"releituras de página por outro leitor: {spent.pages_confirmed}",
         f"páginas que iriam ao leitor caro: {strong} de {spent.pages_total}"
         " (este comando não chama leitor caro)",
         f"valores sem veredito: {undecided}",
@@ -371,7 +424,11 @@ def main(argv: list[str] | None = None) -> int:
             result, readers = read_stored(build_document())
         else:
             result, readers = read_live(args.document or build_document())
-    except (DocumentError, ModuleNotFoundError, OSError) as exc:
+    except Exception as exc:
+        # O RapidOCR dá tipo próprio ao erro de download dos pesos, e a causa dele é o erro de rede.
+        known = isinstance(exc, DocumentError | ImportError | OSError)
+        if not known and not isinstance(exc.__cause__, OSError):
+            raise
         print(exc, file=sys.stderr)
         return 2
     lines = report(result, readers, stored=args.stored, show_values=args.show_values, price=price)
