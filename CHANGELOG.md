@@ -10,6 +10,13 @@ Antes da 1.0.0, a API pode mudar numa versão menor.
 
 ### Corrigido
 
+- O PP-OCR e o detector de layout desligam a telemetria dos motores, que vem ligada por padrão. O
+  ONNX Runtime enviava eventos de uso à Microsoft, e o OpenVINO enviava um evento ao ser importado.
+  Ao importar `docaudit.backends.ppocr` ou `docaudit.backends.layout`, a biblioteca define
+  `ORT_DISABLE_TELEMETRY=1` e impede o import de `openvino_telemetry`. Um valor de
+  `ORT_DISABLE_TELEMETRY` já definido fica como está. Um motor que o programa importou antes já
+  iniciou com a telemetria ligada.
+
 - PP-OCR com `engine="openvino"`: as threads de inferência não ficam mais presas aos primeiros
   núcleos da máquina. No Linux o OpenVINO prende por padrão; com vários processos na mesma máquina,
   cada um com poucas threads, todos disputavam os mesmos núcleos e o resto ficava parado. Medido com

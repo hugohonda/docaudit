@@ -40,11 +40,14 @@ from collections.abc import Sequence
 from pathlib import Path
 from typing import Any
 
-from docaudit.backends import process_cpus
+from docaudit.backends import disable_engine_telemetry, process_cpus
 from docaudit.cache import default_cache_path
 from docaudit.types import BBox, Region
 
 __all__ = ["DROP_DEFAULT", "LABELS", "PPDocLayout", "Region", "regions_from"]
+
+# Antes de qualquer import do motor neste módulo.
+disable_engine_telemetry()
 
 WEIGHTS_URL = "https://huggingface.co/phungpx/PP-DocLayoutV3-ONNX/resolve/main/pp_doclayoutv3.onnx"
 WEIGHTS_SHA256 = "29193c815d2d9a9db42cdebe400862fbdbf64e7e14c06f8b1f5064657c769b88"
