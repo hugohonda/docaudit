@@ -161,7 +161,7 @@ from docaudit.policies import (
 result = process(
     "folha-de-pagamento.pdf",
     policy=EvidenceRouter([*DEFAULT_SIGNALS, FailsCheck(PIS)]),  # encaminha pelo PIS
-    entities=[*DEFAULT_ENTITIES, *IDENTIFIERS],  # extrai os quatro
+    entities=[*DEFAULT_ENTITIES, *IDENTIFIERS],  # extrai os três
 )
 ```
 

@@ -122,7 +122,7 @@ que as contém fica em `bbox`.
 
 ## Identificadores fora do padrão
 
-Quatro [identificadores](glossary.md#identificador) com dígito verificador já
+Três [identificadores](glossary.md#identificador) com dígito verificador já
 vêm prontos e ficam fora de `DEFAULT_ENTITIES`. A tupla `IDENTIFIERS` os
 reúne. Eles aparecem só em certos tipos de documento. Fora deles, a forma de
 onze dígitos casaria protocolos e telefones, e a política `evidence` gastaria
