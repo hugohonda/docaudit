@@ -139,6 +139,7 @@ def test_a_price_without_its_date_is_refused(capsys):
 
 def test_sovereignty_counts_the_external_readers_it_was_given(shown, stored):
     assert "0 páginas enviadas a leitor externo" in _block(shown(), "6. Soberania")
+    assert "leitores configurados" in _block(shown(), "6. Soberania")
     result, readers = stored
     text = "\n".join(
         report(result, [*readers, _External("hospedado", "1", lambda _page: None)], stored=True)

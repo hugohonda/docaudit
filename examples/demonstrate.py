@@ -368,7 +368,8 @@ def _sovereignty(readers: Sequence[Reader]) -> list[str]:
         return [f"leitores externos: {', '.join(external)}; a página que eles leem sai da máquina"]
     return [
         "0 páginas enviadas a leitor externo",
-        f"nenhum dos {len(readers)} leitores usados se declara externo; a rede não foi medida",
+        f"nenhum dos {len(readers)} leitores configurados se declara externo; "
+        "a rede não foi medida",
     ]
 
 
