@@ -37,6 +37,11 @@ test-all:
 integration:
     uv run pytest -m integration
 
+# A demonstração de ponta a ponta; `--stored` usa leituras guardadas, sem motor de OCR.
+[positional-arguments]
+demo *args:
+    @uv run python examples/demonstrate.py "$@"
+
 docs:
     uv run mkdocs build --strict
 
