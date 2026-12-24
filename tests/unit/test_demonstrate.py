@@ -9,7 +9,7 @@ from tests.support import make_scanned_pdf
 
 from docaudit import process
 from docaudit.backends.stored import StoredRead
-from docaudit.types import BBox, Chunk, EntityState
+from docaudit.types import BBox, Chunk, EntityState, Read
 
 WHOLE_CPF = re.compile(r"\d{3}\.?\d{3}\.?\d{3}-?\d{2}")
 
@@ -112,6 +112,139 @@ def test_the_lost_value_is_named_only_when_the_printed_one_is_known(shown, store
     assert "o que se perde sem sinal não aparece aqui" in unknown
 
 
+def test_pages_in_a_row_with_the_same_outcome_share_a_line(monkeypatch):
+    right, wrong, lost = CASES[0], CASES[2], CASES[4]
+    cases = (right, right, lost, lost, lost, wrong, wrong, lost, right)
+    monkeypatch.setattr(demonstrate, "CASES", cases)
+    result, readers = read_stored(build_document())
+    text = "\n".join(report(result, readers, stored=False))
+
+    def starts(title: str) -> list[str]:
+        lines = _block(text, title).splitlines()
+        return [line.split("(")[0].strip() for line in lines if line.startswith("  página")]
+
+    assert starts("1. Leitura") == [
+        "páginas 1 a 2: 6 linha",
+        "páginas 3 a 5: 9 linha",
+        "página 6: 3 linha",
+        "página 7: 3 linha",
+        "página 8: 3 linha",
+        "página 9: 3 linha",
+    ]
+    assert starts("3. Veredito") == [
+        "páginas 1 a 2: confirmado",
+        "páginas 3 a 5: sem alerta",
+        "página 6: erro do documento",
+        "página 7: erro do documento",
+        "página 8: sem alerta",
+        "página 9: confirmado",
+    ]
+    checked = _block(text, "2. Verificação")
+    assert "páginas 1 a 2: CPF: leitor-a leu ***.***.***-25 (confere)" in checked
+    assert "página 6: CPF: leitor-a leu" in checked
+    assert "página 7: CPF: leitor-a leu" in checked
+    assert "sem valor que a regra confirme ou acuse: página(s) 3 a 5, 8" in checked
+
+
+def test_the_reading_separates_the_pages_other_readers_read():
+    box = BBox(x0=0.1, y0=0.1, x1=0.9, y1=0.13)
+    names = ("leitor-a", "leitor-a", "leitor-b", "leitor-a", "leitor-a")
+
+    def reader(name: str) -> StoredRead:
+        return StoredRead(
+            name,
+            "1",
+            lambda page: (
+                [Chunk.make(page, box, name, "sem valor")] if names[page.index] == name else None
+            ),
+        )
+
+    readers = [reader("leitor-a"), reader("leitor-b")]
+    result = process(build_document(), policy="evidence", cheap=readers)
+    text = "\n".join(report(result, readers, stored=False))
+    assert "páginas 1 a 2: 2 linha(s) de leitor-a" in _block(text, "1. Leitura")
+    assert "página 3: 1 linha(s) de leitor-b" in _block(text, "1. Leitura")
+    assert "páginas 1 a 5: sem alerta" in _block(text, "3. Veredito")
+
+
+def test_the_corrected_pages_in_a_row_stay_one_per_line(monkeypatch):
+    monkeypatch.setattr(demonstrate, "CASES", (CASES[1], CASES[1]))
+    result, readers = read_stored(build_document())
+    verdict = _block("\n".join(report(result, readers, stored=False)), "3. Veredito")
+    assert "página 1: erro da leitura, corrigido" in verdict
+    assert "página 2: erro da leitura, corrigido" in verdict
+
+
+def test_the_pages_in_a_row_that_nobody_read_share_a_line():
+    empty = StoredRead("leitor-a", "1", lambda _page: None)
+    result = process(build_document(), policy="evidence", cheap=[empty])
+    text = "\n".join(report(result, [empty], stored=False))
+    assert "páginas 1 a 5: 0 linha(s) de nenhum leitor" in _block(text, "1. Leitura")
+    assert "páginas 1 a 5: sem veredito" in _block(text, "3. Veredito")
+
+
+class _LeavesUnread(StoredRead):
+    """Serve as linhas guardadas e, nas páginas de `unread`, detecta outras sem conseguir lê-las."""
+
+    def __init__(self, stored: StoredRead, unread: dict[int, int]) -> None:
+        super().__init__(stored.name, stored.output_version, stored.lookup)
+        self.unread = unread
+
+    def read(self, view):
+        boxes = [
+            BBox(x0=0.1, y0=0.5 + 0.05 * i, x1=0.9, y1=0.52 + 0.05 * i)
+            for i in range(self.unread.get(view.page.index, 0))
+        ]
+        return Read(super().read(view), unread=boxes)
+
+
+def test_the_verdict_of_a_page_with_unread_lines_carries_the_warning_and_the_count(stored):
+    """O valor foi resolvido, e o desfecho fica: o resto da página é que ninguém leu."""
+    _, (first, second) = stored
+    readers = [_LeavesUnread(first, {1: 6, 2: 4, 3: 5}), second]
+    result = process(
+        build_document(), policy="evidence", cheap=readers[:1], confirm=second, spans=True
+    )
+    assert [p for p, why in result.review().items() if "unread_lines" in why] == [1, 2, 3]
+    assert [outcome(result, page) for page in (1, 2, 3)] == [
+        Outcome.CORRECTED,
+        Outcome.PRINTED,
+        Outcome.UNDECIDED,
+    ]
+    verdict = _block("\n".join(report(result, readers, stored=False)), "3. Veredito").splitlines()
+
+    def line(number: int) -> str:
+        (found,) = [text for text in verdict if text.startswith(f"  página {number}: ")]
+        return found
+
+    assert line(2).startswith("  página 2: erro da leitura, corrigido (")
+    assert line(2).endswith("; aviso: 6 linha(s) não lida(s)")
+    assert line(3).startswith("  página 3: erro do documento (")
+    assert line(3).endswith("; aviso: 4 linha(s) não lida(s)")
+    assert line(4).endswith("; aviso: 5 linha(s) não lida(s)")
+    assert "aviso" not in line(1)
+    assert "aviso" not in line(5)
+
+
+def test_a_page_with_unread_lines_leaves_the_group_of_pages_without_alert():
+    box = BBox(x0=0.1, y0=0.1, x1=0.9, y1=0.13)
+    reader = _LeavesUnread(_reader("leitor-a", "sem valor", box), {2: 6})
+    result = process(build_document(), policy="all_cheap", cheap=[reader])
+    assert {outcome(result, page.index) for page in result.pages} == {Outcome.NO_ALERT}
+    verdict = _block("\n".join(report(result, [reader], stored=False)), "3. Veredito").splitlines()
+    pages = [text for text in verdict if text.startswith("  página")]
+    assert [text.split(":")[0].strip() for text in pages] == [
+        "páginas 1 a 2",
+        "página 3",
+        "páginas 4 a 5",
+    ]
+    assert [text.endswith("; aviso: 6 linha(s) não lida(s)") for text in pages] == [
+        False,
+        True,
+        False,
+    ]
+
+
 def test_the_cost_counts_the_page_that_would_go_to_the_expensive_reader(shown):
     cost = _block(shown("--price-per-thousand", "10", "--price-date", "2026-12-23"), "5. Custo")
     assert "iriam ao leitor caro: 1" in cost
@@ -139,6 +272,7 @@ def test_a_price_without_its_date_is_refused(capsys):
 
 def test_sovereignty_counts_the_external_readers_it_was_given(shown, stored):
     assert "0 páginas enviadas a leitor externo" in _block(shown(), "6. Soberania")
+    assert "leitores configurados" in _block(shown(), "6. Soberania")
     result, readers = stored
     text = "\n".join(
         report(result, [*readers, _External("hospedado", "1", lambda _page: None)], stored=True)

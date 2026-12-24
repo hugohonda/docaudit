@@ -18,9 +18,10 @@ uv run just demo documento.pdf
 A saída é um exemplo, e não uma medida. Os valores saem mascarados: de um CPF
 ou CNPJ ficam à vista os dois dígitos verificadores, que mostram em que duas
 leituras diferem. `--show-values` mostra os valores inteiros, menos no
-inventário. O comando não grava o resultado em disco. Com leitores reais, o
-Tesseract escreve a imagem da página num arquivo temporário e o apaga, e o PP-OCR
-guarda os pesos que baixa na primeira leitura.
+inventário. Páginas seguidas de mesmo desfecho, sem valor que falhou nem aviso de
+linhas não lidas, saem numa linha só. O comando não grava o resultado em disco.
+Com leitores reais, o Tesseract escreve a imagem da página num arquivo temporário
+e o apaga, e o PP-OCR guarda os pesos que baixa na primeira leitura.
 """
 
 from __future__ import annotations
@@ -30,9 +31,10 @@ import io
 import platform
 import re
 import sys
-from collections.abc import Iterable, Sequence
+from collections.abc import Callable, Iterable, Sequence
 from datetime import date
 from enum import StrEnum
+from itertools import groupby
 from pathlib import Path
 from typing import TYPE_CHECKING, NamedTuple
 
@@ -178,6 +180,20 @@ def outcome(result: Result, page: int) -> Outcome:
     return Outcome.NO_ALERT
 
 
+def _unread(result: Result) -> dict[int, int]:
+    """Quantas linhas ficaram sem leitura, nas páginas que `Result.review` marca por isso.
+
+    O desfecho sai dos valores e não diz isto: a página de valor resolvido pode
+    ter quase todo o resto sem leitura.
+    """
+    review = result.review()
+    return {
+        p.index: len(p.unread_lines)
+        for p in result.pages
+        if "unread_lines" in review.get(p.index, ())
+    }
+
+
 def _shown(kind: str, value: str, show_values: bool) -> str:
     """O valor como vai à saída: inteiro só a pedido; de CPF e CNPJ, os dígitos verificadores."""
     if show_values:
@@ -190,8 +206,40 @@ def _shown(kind: str, value: str, show_values: bool) -> str:
 
 
 def _pages(indices: Iterable[int]) -> str:
-    """Os números das páginas, a partir de 1, em ordem e sem repetição."""
-    return ", ".join(str(index + 1) for index in sorted(set(indices)))
+    """Os números das páginas, a partir de 1, em ordem; as seguidas viram um intervalo."""
+    out: list[str] = []
+    # Entre páginas seguidas, o índice e a posição crescem juntos, e a diferença não muda.
+    for _, group in groupby(enumerate(sorted(set(indices))), lambda item: item[1] - item[0]):
+        run = [index + 1 for _, index in group]
+        out.append(str(run[0]) if len(run) == 1 else f"{run[0]} a {run[-1]}")
+    return ", ".join(out)
+
+
+def _named(run: Sequence[int]) -> str:
+    """O nome de um grupo de páginas, como vai ao começo da linha."""
+    return f"{'página' if len(run) == 1 else 'páginas'} {_pages(run)}"
+
+
+def _runs(
+    result: Result, stored: bool, key: Callable[[int], object]
+) -> list[tuple[str, list[int]]]:
+    """As páginas seguidas de mesmo desfecho e mesma `key`, com o nome que vai à saída.
+
+    Fica sozinha a página em que um valor falhou, mesmo que a releitura o tenha
+    corrigido, a que tem aviso de linhas não lidas, que traz a contagem dela, e a
+    do documento fictício, que traz o valor impresso. A página sem leitura nem
+    aviso não tem detalhe a mostrar e se agrupa como as outras.
+    """
+    detailed = {e.page for e in result.entities if e.state is EntityState.FAILED}
+    detailed.update(_unread(result))
+
+    def same(page: int) -> object:
+        concluded = outcome(result, page)
+        alone = stored or page in detailed or concluded is Outcome.CORRECTED
+        return page if alone else (concluded, key(page))
+
+    runs = [list(group) for _, group in groupby((p.index for p in result.pages), same)]
+    return [(_named(run), run) for run in runs]
 
 
 def _decimal(value: float, places: int) -> str:
@@ -201,12 +249,16 @@ def _decimal(value: float, places: int) -> str:
 def _reading(result: Result, stored: bool, show_values: bool) -> list[str]:
     lines = result.by_page()
     out: list[str] = []
-    for page in result.pages:
-        read = lines.get(page.index, [])
+
+    def readers(page: int) -> frozenset[str]:
+        return frozenset(c.source for c in lines.get(page, []))
+
+    for name, run in _runs(result, stored, readers):
+        read = [c for page in run for c in lines.get(page, [])]
         sources = " e ".join(dict.fromkeys(c.source for c in read)) or "nenhum leitor"
-        text = f"página {page.index + 1}: {len(read)} linha(s) de {sources}"
+        text = f"{name}: {len(read)} linha(s) de {sources}"
         if stored:
-            case = CASES[page.index]
+            case = CASES[run[0]]
             printed, first = (_shown("CPF", v, show_values) for v in (case.printed, case.first))
             text += f"; impresso {printed}, leitor-a leu {first}"
         out.append(text)
@@ -277,10 +329,19 @@ def _verification(result: Result, show_values: bool) -> list[str]:
         for e in result.entities
         if e.state is not EntityState.WELL_FORMED or _corrected(result, e)
     ]
-    out += [
-        f"página {e.page + 1}: {e.kind}: {'; '.join(_checked(result, e, show_values))}"
-        for e in checked
-    ]
+    details: dict[int, list[str]] = {}
+    for e in checked:
+        detail = f"{e.kind}: {'; '.join(_checked(result, e, show_values))}"
+        details.setdefault(e.page, []).append(detail)
+    alone = {e.page for e in checked if e.state is EntityState.FAILED or _corrected(result, e)}
+
+    def same(page: int) -> object:
+        return page if page in alone else details.get(page)
+
+    # As páginas seguidas em que a saída seria a mesma, sem valor que falhou, saem uma vez só.
+    for _, group in groupby((p.index for p in result.pages), same):
+        run = list(group)
+        out += [f"{_named(run)}: {detail}" for detail in details.get(run[0], [])]
     without = {p.index for p in result.pages} - {e.page for e in checked}
     if without:
         out.append(f"sem valor que a regra confirme ou acuse: página(s) {_pages(without)}")
@@ -294,12 +355,16 @@ def _verification(result: Result, show_values: bool) -> list[str]:
 
 
 def _verdict(result: Result, stored: bool, show_values: bool) -> list[str]:
+    unread = _unread(result)
     out: list[str] = []
-    for page in result.pages:
-        concluded = outcome(result, page.index)
-        out.append(f"página {page.index + 1}: {concluded.value} ({_MEANING[concluded]})")
+    for name, run in _runs(result, stored, lambda _page: None):
+        concluded = outcome(result, run[0])
+        text = f"{name}: {concluded.value} ({_MEANING[concluded]})"
+        if run[0] in unread:
+            text += f"; aviso: {unread[run[0]]} linha(s) não lida(s)"
+        out.append(text)
         if stored and concluded is Outcome.NO_ALERT:
-            printed = _shown("CPF", CASES[page.index].printed, show_values)
+            printed = _shown("CPF", CASES[run[0]].printed, show_values)
             out.append(f"  perda sem aviso: o método não vê este caso; o impresso era {printed}")
     if not stored:
         out.append("o que se perde sem sinal não aparece aqui")
@@ -368,7 +433,8 @@ def _sovereignty(readers: Sequence[Reader]) -> list[str]:
         return [f"leitores externos: {', '.join(external)}; a página que eles leem sai da máquina"]
     return [
         "0 páginas enviadas a leitor externo",
-        f"nenhum dos {len(readers)} leitores usados se declara externo; a rede não foi medida",
+        f"nenhum dos {len(readers)} leitores configurados se declara externo; "
+        "a rede não foi medida",
     ]
 
 
