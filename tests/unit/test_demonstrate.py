@@ -140,6 +140,7 @@ def test_pages_in_a_row_with_the_same_outcome_share_a_line(monkeypatch):
         "página 9: confirmado",
     ]
     checked = _block(text, "2. Verificação")
+    assert "páginas 1 a 2: CPF: leitor-a leu ***.***.***-25 (confere)" in checked
     assert "página 6: CPF: leitor-a leu" in checked
     assert "página 7: CPF: leitor-a leu" in checked
     assert "sem valor que a regra confirme ou acuse: página(s) 3 a 5, 8" in checked
@@ -164,6 +165,22 @@ def test_the_reading_separates_the_pages_other_readers_read():
     assert "páginas 1 a 2: 2 linha(s) de leitor-a" in _block(text, "1. Leitura")
     assert "página 3: 1 linha(s) de leitor-b" in _block(text, "1. Leitura")
     assert "páginas 1 a 5: sem alerta" in _block(text, "3. Veredito")
+
+
+def test_the_corrected_pages_in_a_row_stay_one_per_line(monkeypatch):
+    monkeypatch.setattr(demonstrate, "CASES", (CASES[1], CASES[1]))
+    result, readers = read_stored(build_document())
+    verdict = _block("\n".join(report(result, readers, stored=False)), "3. Veredito")
+    assert "página 1: erro da leitura, corrigido" in verdict
+    assert "página 2: erro da leitura, corrigido" in verdict
+
+
+def test_the_pages_in_a_row_that_nobody_read_share_a_line():
+    empty = StoredRead("leitor-a", "1", lambda _page: None)
+    result = process(build_document(), policy="evidence", cheap=[empty])
+    text = "\n".join(report(result, [empty], stored=False))
+    assert "páginas 1 a 5: 0 linha(s) de nenhum leitor" in _block(text, "1. Leitura")
+    assert "páginas 1 a 5: sem veredito" in _block(text, "3. Veredito")
 
 
 def test_the_cost_counts_the_page_that_would_go_to_the_expensive_reader(shown):

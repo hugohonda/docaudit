@@ -201,22 +201,29 @@ def _pages(indices: Iterable[int]) -> str:
     return ", ".join(out)
 
 
+def _named(run: Sequence[int]) -> str:
+    """O nome de um grupo de páginas, como vai ao começo da linha."""
+    return f"{'página' if len(run) == 1 else 'páginas'} {_pages(run)}"
+
+
 def _runs(
     result: Result, stored: bool, key: Callable[[int], object]
 ) -> list[tuple[str, list[int]]]:
     """As páginas seguidas de mesmo desfecho e mesma `key`, com o nome que vai à saída.
 
-    Só se agrupam os desfechos sem valor que falhou. Fica sozinha a página que
-    pede atenção, e também a do documento fictício, que traz o valor impresso.
+    Fica sozinha a página em que um valor falhou, mesmo que a releitura o tenha
+    corrigido, e também a do documento fictício, que traz o valor impresso. A
+    página sem leitura não tem detalhe a mostrar e se agrupa como as outras.
     """
+    failed = {e.page for e in result.entities if e.state is EntityState.FAILED}
 
     def same(page: int) -> object:
         concluded = outcome(result, page)
-        alone = stored or concluded not in (Outcome.CONFIRMED, Outcome.NO_ALERT)
+        alone = stored or page in failed or concluded is Outcome.CORRECTED
         return page if alone else (concluded, key(page))
 
     runs = [list(group) for _, group in groupby((p.index for p in result.pages), same)]
-    return [(f"{'página' if len(run) == 1 else 'páginas'} {_pages(run)}", run) for run in runs]
+    return [(_named(run), run) for run in runs]
 
 
 def _decimal(value: float, places: int) -> str:
@@ -306,10 +313,19 @@ def _verification(result: Result, show_values: bool) -> list[str]:
         for e in result.entities
         if e.state is not EntityState.WELL_FORMED or _corrected(result, e)
     ]
-    out += [
-        f"página {e.page + 1}: {e.kind}: {'; '.join(_checked(result, e, show_values))}"
-        for e in checked
-    ]
+    details: dict[int, list[str]] = {}
+    for e in checked:
+        detail = f"{e.kind}: {'; '.join(_checked(result, e, show_values))}"
+        details.setdefault(e.page, []).append(detail)
+    alone = {e.page for e in checked if e.state is EntityState.FAILED or _corrected(result, e)}
+
+    def same(page: int) -> object:
+        return page if page in alone else details.get(page)
+
+    # As páginas seguidas em que a saída seria a mesma, sem valor que falhou, saem uma vez só.
+    for _, group in groupby((p.index for p in result.pages), same):
+        run = list(group)
+        out += [f"{_named(run)}: {detail}" for detail in details.get(run[0], [])]
     without = {p.index for p in result.pages} - {e.page for e in checked}
     if without:
         out.append(f"sem valor que a regra confirme ou acuse: página(s) {_pages(without)}")
