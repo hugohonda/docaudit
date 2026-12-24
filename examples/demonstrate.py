@@ -18,7 +18,8 @@ uv run just demo documento.pdf
 A saída é um exemplo, e não uma medida. Os valores saem mascarados: de um CPF
 ou CNPJ ficam à vista os dois dígitos verificadores, que mostram em que duas
 leituras diferem. `--show-values` mostra os valores inteiros, menos no
-inventário. O comando não grava o resultado em disco. Com leitores reais, o
+inventário. Páginas seguidas de mesmo desfecho, sem valor que falhou, saem numa
+linha só. O comando não grava o resultado em disco. Com leitores reais, o
 Tesseract escreve a imagem da página num arquivo temporário e o apaga, e o PP-OCR
 guarda os pesos que baixa na primeira leitura.
 """
@@ -30,9 +31,10 @@ import io
 import platform
 import re
 import sys
-from collections.abc import Iterable, Sequence
+from collections.abc import Callable, Iterable, Sequence
 from datetime import date
 from enum import StrEnum
+from itertools import groupby
 from pathlib import Path
 from typing import TYPE_CHECKING, NamedTuple
 
@@ -190,8 +192,31 @@ def _shown(kind: str, value: str, show_values: bool) -> str:
 
 
 def _pages(indices: Iterable[int]) -> str:
-    """Os números das páginas, a partir de 1, em ordem e sem repetição."""
-    return ", ".join(str(index + 1) for index in sorted(set(indices)))
+    """Os números das páginas, a partir de 1, em ordem; as seguidas viram um intervalo."""
+    out: list[str] = []
+    # Entre páginas seguidas, o índice e a posição crescem juntos, e a diferença não muda.
+    for _, group in groupby(enumerate(sorted(set(indices))), lambda item: item[1] - item[0]):
+        run = [index + 1 for _, index in group]
+        out.append(str(run[0]) if len(run) == 1 else f"{run[0]} a {run[-1]}")
+    return ", ".join(out)
+
+
+def _runs(
+    result: Result, stored: bool, key: Callable[[int], object]
+) -> list[tuple[str, list[int]]]:
+    """As páginas seguidas de mesmo desfecho e mesma `key`, com o nome que vai à saída.
+
+    Só se agrupam os desfechos sem valor que falhou. Fica sozinha a página que
+    pede atenção, e também a do documento fictício, que traz o valor impresso.
+    """
+
+    def same(page: int) -> object:
+        concluded = outcome(result, page)
+        alone = stored or concluded not in (Outcome.CONFIRMED, Outcome.NO_ALERT)
+        return page if alone else (concluded, key(page))
+
+    runs = [list(group) for _, group in groupby((p.index for p in result.pages), same)]
+    return [(f"{'página' if len(run) == 1 else 'páginas'} {_pages(run)}", run) for run in runs]
 
 
 def _decimal(value: float, places: int) -> str:
@@ -201,12 +226,16 @@ def _decimal(value: float, places: int) -> str:
 def _reading(result: Result, stored: bool, show_values: bool) -> list[str]:
     lines = result.by_page()
     out: list[str] = []
-    for page in result.pages:
-        read = lines.get(page.index, [])
+
+    def readers(page: int) -> frozenset[str]:
+        return frozenset(c.source for c in lines.get(page, []))
+
+    for name, run in _runs(result, stored, readers):
+        read = [c for page in run for c in lines.get(page, [])]
         sources = " e ".join(dict.fromkeys(c.source for c in read)) or "nenhum leitor"
-        text = f"página {page.index + 1}: {len(read)} linha(s) de {sources}"
+        text = f"{name}: {len(read)} linha(s) de {sources}"
         if stored:
-            case = CASES[page.index]
+            case = CASES[run[0]]
             printed, first = (_shown("CPF", v, show_values) for v in (case.printed, case.first))
             text += f"; impresso {printed}, leitor-a leu {first}"
         out.append(text)
@@ -295,11 +324,11 @@ def _verification(result: Result, show_values: bool) -> list[str]:
 
 def _verdict(result: Result, stored: bool, show_values: bool) -> list[str]:
     out: list[str] = []
-    for page in result.pages:
-        concluded = outcome(result, page.index)
-        out.append(f"página {page.index + 1}: {concluded.value} ({_MEANING[concluded]})")
+    for name, run in _runs(result, stored, lambda _page: None):
+        concluded = outcome(result, run[0])
+        out.append(f"{name}: {concluded.value} ({_MEANING[concluded]})")
         if stored and concluded is Outcome.NO_ALERT:
-            printed = _shown("CPF", CASES[page.index].printed, show_values)
+            printed = _shown("CPF", CASES[run[0]].printed, show_values)
             out.append(f"  perda sem aviso: o método não vê este caso; o impresso era {printed}")
     if not stored:
         out.append("o que se perde sem sinal não aparece aqui")

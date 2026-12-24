@@ -112,6 +112,60 @@ def test_the_lost_value_is_named_only_when_the_printed_one_is_known(shown, store
     assert "o que se perde sem sinal não aparece aqui" in unknown
 
 
+def test_pages_in_a_row_with_the_same_outcome_share_a_line(monkeypatch):
+    right, wrong, lost = CASES[0], CASES[2], CASES[4]
+    cases = (right, right, lost, lost, lost, wrong, wrong, lost, right)
+    monkeypatch.setattr(demonstrate, "CASES", cases)
+    result, readers = read_stored(build_document())
+    text = "\n".join(report(result, readers, stored=False))
+
+    def starts(title: str) -> list[str]:
+        lines = _block(text, title).splitlines()
+        return [line.split("(")[0].strip() for line in lines if line.startswith("  página")]
+
+    assert starts("1. Leitura") == [
+        "páginas 1 a 2: 6 linha",
+        "páginas 3 a 5: 9 linha",
+        "página 6: 3 linha",
+        "página 7: 3 linha",
+        "página 8: 3 linha",
+        "página 9: 3 linha",
+    ]
+    assert starts("3. Veredito") == [
+        "páginas 1 a 2: confirmado",
+        "páginas 3 a 5: sem alerta",
+        "página 6: erro do documento",
+        "página 7: erro do documento",
+        "página 8: sem alerta",
+        "página 9: confirmado",
+    ]
+    checked = _block(text, "2. Verificação")
+    assert "página 6: CPF: leitor-a leu" in checked
+    assert "página 7: CPF: leitor-a leu" in checked
+    assert "sem valor que a regra confirme ou acuse: página(s) 3 a 5, 8" in checked
+
+
+def test_the_reading_separates_the_pages_other_readers_read():
+    box = BBox(x0=0.1, y0=0.1, x1=0.9, y1=0.13)
+    names = ("leitor-a", "leitor-a", "leitor-b", "leitor-a", "leitor-a")
+
+    def reader(name: str) -> StoredRead:
+        return StoredRead(
+            name,
+            "1",
+            lambda page: (
+                [Chunk.make(page, box, name, "sem valor")] if names[page.index] == name else None
+            ),
+        )
+
+    readers = [reader("leitor-a"), reader("leitor-b")]
+    result = process(build_document(), policy="evidence", cheap=readers)
+    text = "\n".join(report(result, readers, stored=False))
+    assert "páginas 1 a 2: 2 linha(s) de leitor-a" in _block(text, "1. Leitura")
+    assert "página 3: 1 linha(s) de leitor-b" in _block(text, "1. Leitura")
+    assert "páginas 1 a 5: sem alerta" in _block(text, "3. Veredito")
+
+
 def test_the_cost_counts_the_page_that_would_go_to_the_expensive_reader(shown):
     cost = _block(shown("--price-per-thousand", "10", "--price-date", "2026-12-23"), "5. Custo")
     assert "iriam ao leitor caro: 1" in cost
