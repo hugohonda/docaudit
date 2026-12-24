@@ -18,10 +18,10 @@ uv run just demo documento.pdf
 A saída é um exemplo, e não uma medida. Os valores saem mascarados: de um CPF
 ou CNPJ ficam à vista os dois dígitos verificadores, que mostram em que duas
 leituras diferem. `--show-values` mostra os valores inteiros, menos no
-inventário. Páginas seguidas de mesmo desfecho, sem valor que falhou, saem numa
-linha só. O comando não grava o resultado em disco. Com leitores reais, o
-Tesseract escreve a imagem da página num arquivo temporário e o apaga, e o PP-OCR
-guarda os pesos que baixa na primeira leitura.
+inventário. Páginas seguidas de mesmo desfecho, sem valor que falhou nem aviso de
+linhas não lidas, saem numa linha só. O comando não grava o resultado em disco.
+Com leitores reais, o Tesseract escreve a imagem da página num arquivo temporário
+e o apaga, e o PP-OCR guarda os pesos que baixa na primeira leitura.
 """
 
 from __future__ import annotations
@@ -180,6 +180,20 @@ def outcome(result: Result, page: int) -> Outcome:
     return Outcome.NO_ALERT
 
 
+def _unread(result: Result) -> dict[int, int]:
+    """Quantas linhas ficaram sem leitura, nas páginas que `Result.review` marca por isso.
+
+    O desfecho sai dos valores e não diz isto: a página de valor resolvido pode
+    ter quase todo o resto sem leitura.
+    """
+    review = result.review()
+    return {
+        p.index: len(p.unread_lines)
+        for p in result.pages
+        if "unread_lines" in review.get(p.index, ())
+    }
+
+
 def _shown(kind: str, value: str, show_values: bool) -> str:
     """O valor como vai à saída: inteiro só a pedido; de CPF e CNPJ, os dígitos verificadores."""
     if show_values:
@@ -212,14 +226,16 @@ def _runs(
     """As páginas seguidas de mesmo desfecho e mesma `key`, com o nome que vai à saída.
 
     Fica sozinha a página em que um valor falhou, mesmo que a releitura o tenha
-    corrigido, e também a do documento fictício, que traz o valor impresso. A
-    página sem leitura não tem detalhe a mostrar e se agrupa como as outras.
+    corrigido, a que tem aviso de linhas não lidas, que traz a contagem dela, e a
+    do documento fictício, que traz o valor impresso. A página sem leitura nem
+    aviso não tem detalhe a mostrar e se agrupa como as outras.
     """
-    failed = {e.page for e in result.entities if e.state is EntityState.FAILED}
+    detailed = {e.page for e in result.entities if e.state is EntityState.FAILED}
+    detailed.update(_unread(result))
 
     def same(page: int) -> object:
         concluded = outcome(result, page)
-        alone = stored or page in failed or concluded is Outcome.CORRECTED
+        alone = stored or page in detailed or concluded is Outcome.CORRECTED
         return page if alone else (concluded, key(page))
 
     runs = [list(group) for _, group in groupby((p.index for p in result.pages), same)]
@@ -339,10 +355,14 @@ def _verification(result: Result, show_values: bool) -> list[str]:
 
 
 def _verdict(result: Result, stored: bool, show_values: bool) -> list[str]:
+    unread = _unread(result)
     out: list[str] = []
     for name, run in _runs(result, stored, lambda _page: None):
         concluded = outcome(result, run[0])
-        out.append(f"{name}: {concluded.value} ({_MEANING[concluded]})")
+        text = f"{name}: {concluded.value} ({_MEANING[concluded]})"
+        if run[0] in unread:
+            text += f"; aviso: {unread[run[0]]} linha(s) não lida(s)"
+        out.append(text)
         if stored and concluded is Outcome.NO_ALERT:
             printed = _shown("CPF", CASES[run[0]].printed, show_values)
             out.append(f"  perda sem aviso: o método não vê este caso; o impresso era {printed}")

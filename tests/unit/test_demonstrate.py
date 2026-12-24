@@ -9,7 +9,7 @@ from tests.support import make_scanned_pdf
 
 from docaudit import process
 from docaudit.backends.stored import StoredRead
-from docaudit.types import BBox, Chunk, EntityState
+from docaudit.types import BBox, Chunk, EntityState, Read
 
 WHOLE_CPF = re.compile(r"\d{3}\.?\d{3}\.?\d{3}-?\d{2}")
 
@@ -181,6 +181,68 @@ def test_the_pages_in_a_row_that_nobody_read_share_a_line():
     text = "\n".join(report(result, [empty], stored=False))
     assert "páginas 1 a 5: 0 linha(s) de nenhum leitor" in _block(text, "1. Leitura")
     assert "páginas 1 a 5: sem veredito" in _block(text, "3. Veredito")
+
+
+class _LeavesUnread(StoredRead):
+    """Serve as linhas guardadas e, nas páginas de `unread`, detecta outras sem conseguir lê-las."""
+
+    def __init__(self, stored: StoredRead, unread: dict[int, int]) -> None:
+        super().__init__(stored.name, stored.output_version, stored.lookup)
+        self.unread = unread
+
+    def read(self, view):
+        boxes = [
+            BBox(x0=0.1, y0=0.5 + 0.05 * i, x1=0.9, y1=0.52 + 0.05 * i)
+            for i in range(self.unread.get(view.page.index, 0))
+        ]
+        return Read(super().read(view), unread=boxes)
+
+
+def test_the_verdict_of_a_page_with_unread_lines_carries_the_warning_and_the_count(stored):
+    """O valor foi resolvido, e o desfecho fica: o resto da página é que ninguém leu."""
+    _, (first, second) = stored
+    readers = [_LeavesUnread(first, {1: 6, 2: 4, 3: 5}), second]
+    result = process(
+        build_document(), policy="evidence", cheap=readers[:1], confirm=second, spans=True
+    )
+    assert [p for p, why in result.review().items() if "unread_lines" in why] == [1, 2, 3]
+    assert [outcome(result, page) for page in (1, 2, 3)] == [
+        Outcome.CORRECTED,
+        Outcome.PRINTED,
+        Outcome.UNDECIDED,
+    ]
+    verdict = _block("\n".join(report(result, readers, stored=False)), "3. Veredito").splitlines()
+
+    def line(number: int) -> str:
+        (found,) = [text for text in verdict if text.startswith(f"  página {number}: ")]
+        return found
+
+    assert line(2).startswith("  página 2: erro da leitura, corrigido (")
+    assert line(2).endswith("; aviso: 6 linha(s) não lida(s)")
+    assert line(3).startswith("  página 3: erro do documento (")
+    assert line(3).endswith("; aviso: 4 linha(s) não lida(s)")
+    assert line(4).endswith("; aviso: 5 linha(s) não lida(s)")
+    assert "aviso" not in line(1)
+    assert "aviso" not in line(5)
+
+
+def test_a_page_with_unread_lines_leaves_the_group_of_pages_without_alert():
+    box = BBox(x0=0.1, y0=0.1, x1=0.9, y1=0.13)
+    reader = _LeavesUnread(_reader("leitor-a", "sem valor", box), {2: 6})
+    result = process(build_document(), policy="all_cheap", cheap=[reader])
+    assert {outcome(result, page.index) for page in result.pages} == {Outcome.NO_ALERT}
+    verdict = _block("\n".join(report(result, [reader], stored=False)), "3. Veredito").splitlines()
+    pages = [text for text in verdict if text.startswith("  página")]
+    assert [text.split(":")[0].strip() for text in pages] == [
+        "páginas 1 a 2",
+        "página 3",
+        "páginas 4 a 5",
+    ]
+    assert [text.endswith("; aviso: 6 linha(s) não lida(s)") for text in pages] == [
+        False,
+        True,
+        False,
+    ]
 
 
 def test_the_cost_counts_the_page_that_would_go_to_the_expensive_reader(shown):
