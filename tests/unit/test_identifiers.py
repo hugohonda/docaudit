@@ -6,10 +6,18 @@ from tests.support.fixtures import make_page, make_pdf
 import docaudit
 from docaudit import EntityState
 from docaudit.policies import (
+    AMOUNT_BRL,
+    ARRECADACAO,
+    BOLETO,
     CNH,
+    CNJ,
+    CNPJ,
+    CPF,
+    DATE_DMY,
     DEFAULT_ENTITIES,
     DEFAULT_SIGNALS,
     IDENTIFIERS,
+    NFE_KEY,
     PIS,
     VOTER_ID,
     EvidenceRouter,
@@ -86,3 +94,44 @@ def test_process_reports_the_chosen_identifiers_with_the_line_they_came_from():
     kinds = {(e.kind, e.value, e.state) for e in result.entities}
     assert ("PIS", "252.27986.42-9", EntityState.CONFIRMED) in kinds
     assert not any(kind == "RENAVAM" for kind, _, _ in kinds)
+
+
+_NFE = "35240311222333000181550010000123451123456789"
+_ALL = (CPF, CNPJ, CNJ, PIS, VOTER_ID, CNH, NFE_KEY, BOLETO, ARRECADACAO, AMOUNT_BRL, DATE_DMY)
+
+
+def _kinds(text: str) -> list[str]:
+    return sorted(c.name for c in _ALL for _ in c.pattern.finditer(f"ver {text} fim"))
+
+
+@pytest.mark.parametrize(
+    ("text", "kind"),
+    [
+        ("529.982.247-25", "CPF"),
+        ("11.222.333/0001-81", "CNPJ"),
+        ("9001087-60.2022.8.26.0390", "CNJ"),
+        ("252.27986.42-9", "PIS"),
+        ("7513 1377 2879", "título de eleitor"),
+        ("CNH 98765432100", "CNH"),
+        (_NFE, "chave de acesso"),
+        (" ".join(_NFE[i : i + 4] for i in range(0, 44, 4)), "chave de acesso"),
+        ("23793.38128 60007.827136 95000.063305 4 84660000002603", "linha digitável de boleto"),
+        ("81670000001-0 23456789999-7 99999999999-1 99999999999-1", "código de arrecadação"),
+        ("R$ 12.500,00", "valor em reais"),
+        ("10/03/2024", "data"),
+    ],
+)
+def test_each_printed_value_matches_only_its_own_field(text, kind):
+    assert _kinds(text) == [kind]
+
+
+@pytest.mark.parametrize(
+    "text",
+    ["2019 2020 2021 2022 2023", "4111 1111 1111 1111", "(11) 98765-4321", "01310-100"],
+)
+def test_a_run_of_number_groups_or_a_phone_matches_no_field(text):
+    assert _kinds(text) == []
+
+
+def test_a_voter_id_next_to_a_word_still_matches():
+    assert _kinds("Título 7513 1377 2879 Zona 012") == ["título de eleitor"]

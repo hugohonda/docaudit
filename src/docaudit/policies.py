@@ -1020,6 +1020,14 @@ com qualquer pontuação, como o CPF. Entra por `IDENTIFIERS`.
 """
 
 
+# Três grupos de quatro também aparecem dentro de uma sequência mais longa: a
+# chave de acesso impressa em grupos de quatro, o número de um cartão, uma
+# linha de anos numa tabela. O título começa e termina onde não há outro grupo
+# com dígito colado por um espaço.
+_NOT_AFTER_GROUP = "(?<![0-9A-Za-z]{3}[0-9][^\\S\\n])"
+_NOT_BEFORE_GROUP = "(?![^\\S\\n][0-9][0-9A-Za-z]{3})"
+
+
 def _voter_id_is_valid(printed: str) -> bool:
     digits = _all_digits(printed, 12, 13)
     if digits is None:
@@ -1041,9 +1049,11 @@ VOTER_ID = Check(
     "título de eleitor",
     re.compile(
         _CODE_START
+        + _NOT_AFTER_GROUP
         + _HAS_DIGIT_SPACED
         + rf"{_SLOT}{{4}}[^\S\n]{_SLOT}{{4}}[^\S\n]{_SLOT}{{4}}"
         + _CODE_END
+        + _NOT_BEFORE_GROUP
     ),
     _voter_id_is_valid,
     redundant=True,
