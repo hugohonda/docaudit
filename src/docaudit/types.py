@@ -786,7 +786,13 @@ class Entity(_Frozen):
 
 
 type EvidenceKind = Literal[
-    "check", "composed_text", "other_reading", "same_page", "same_document", "near_miss"
+    "check",
+    "composed_text",
+    "other_reading",
+    "same_page",
+    "same_document",
+    "near_miss",
+    "near_confirmed",
 ]
 """De onde vem uma evidência sobre uma ocorrência; ver `Result.evidence`."""
 
@@ -796,6 +802,14 @@ NEAR_MISS_DISTANCE = 3
 Parâmetro nomeado, não calibrado: um identificador a até três caracteres de
 outro, do mesmo campo e na mesma página, lido por outra fonte.
 """
+
+
+def _near(a: str, b: str) -> bool:
+    """Duas chaves do mesmo tamanho que diferem em 1 a `NEAR_MISS_DISTANCE` caracteres."""
+    return (
+        len(a) == len(b)
+        and 0 < sum(x != y for x, y in zip(a, b, strict=True)) <= NEAR_MISS_DISTANCE
+    )
 
 
 class Evidence(_Frozen):
@@ -813,7 +827,8 @@ class Evidence(_Frozen):
             "`other_reading`: outra leitura do mesmo lugar. `same_page`: o mesmo valor na mesma "
             "página, por outra fonte. `same_document`: o mesmo valor em outra página. "
             "`near_miss`: outro valor do mesmo campo na mesma página, por outra fonte, a poucos "
-            "caracteres deste."
+            "caracteres deste. `near_confirmed`: o valor falha a regra com redundância, e outro "
+            "valor do mesmo campo, em outra página, a confere a poucos caracteres deste."
         )
     )
     agrees: bool = PField(description="Se o fato dá o mesmo valor da ocorrência.")
@@ -1470,7 +1485,11 @@ class Result(_Frozen):
         fonte na mesma página, e em outras páginas; e, por último, um valor
         do mesmo campo, de outra fonte e na mesma página, a até
         `NEAR_MISS_DISTANCE` caracteres deste, que é indício de leitura errada
-        de um dos dois. É uma lista, e não um veredito.
+        de um dos dois. Num valor que falha a regra com redundância vem ainda,
+        de cada outra página, o valor do mesmo campo que confere a regra a até
+        `NEAR_MISS_DISTANCE` caracteres deste: o número do processo que a
+        tarja repete, lido certo nas outras páginas, aponta o valor que a
+        leitura errou. É uma lista, e não um veredito.
         """
         lines = self._lines
         key = entity.key
@@ -1536,10 +1555,14 @@ class Result(_Frozen):
         found.extend(
             fact("near_miss", o, agrees=False)
             for o in self._by_page.get((entity.kind, entity.page), ())
-            if len(o.key) == len(key)
-            and 0 < sum(a != b for a, b in zip(o.key, key, strict=True)) <= NEAR_MISS_DISTANCE
-            and elsewhere(o)
+            if _near(o.key, key) and elsewhere(o)
         )
+        if entity.state is EntityState.FAILED:
+            found.extend(
+                fact("near_confirmed", o, agrees=False)
+                for o in self._confirmed.get(entity.kind, ())
+                if o.page != entity.page and _near(o.key, key)
+            )
         return tuple(found)
 
     @functools.cached_property
@@ -1548,6 +1571,15 @@ class Result(_Frozen):
         found: dict[tuple[str, str], list[Entity]] = {}
         for entity in self.entities:
             found.setdefault((entity.kind, entity.key), []).append(entity)
+        return {k: tuple(v) for k, v in found.items()}
+
+    @functools.cached_property
+    def _confirmed(self) -> dict[str, tuple[Entity, ...]]:
+        """As ocorrências que conferem a regra com redundância, por campo, na ordem do resultado."""
+        found: dict[str, list[Entity]] = {}
+        for entity in self.entities:
+            if entity.state is EntityState.CONFIRMED:
+                found.setdefault(entity.kind, []).append(entity)
         return {k: tuple(v) for k, v in found.items()}
 
     @functools.cached_property
