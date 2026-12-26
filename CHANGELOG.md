@@ -8,6 +8,12 @@ Antes da 1.0.0, a API pode mudar numa versão menor.
 <!-- --8<-- [start:versoes] -->
 ## [Não lançado]
 
+### Adicionado
+
+- `Result.evidence`: o fato `near_confirmed`. Num valor que falha a regra, aponta outro valor do
+  mesmo campo, em outra página, que confere a regra e difere em até `NEAR_MISS_DISTANCE`
+  caracteres. Só aponta: a triagem e o veredito não mudam.
+
 ### Corrigido
 
 - PP-OCR com `engine="openvino"`: as threads de inferência não ficam mais presas aos primeiros

@@ -1322,6 +1322,27 @@ def test_the_evidence_of_a_value_lists_the_stamp_the_body_and_a_near_miss():
     ]
 
 
+def test_a_failed_value_points_to_the_confirmed_value_a_few_characters_away_on_another_page():
+    """O número que falha numa página aponta o número que confere, quase igual, nas outras."""
+    near = _OWN[:-1] + ("1" if _OWN[-1] != "1" else "2")
+    far = "1000000-00.2024.8.26.0100"
+    doc = make_pdf(
+        _stamped(f"Processo {_OWN}"),
+        _stamped(f"Processo {near}"),
+        _stamped(f"Processo {far} e {_OWN}"),
+    )
+    result = process(doc, policy="all_cheap", cheap=["text_layer"])
+    by_page = {(e.page, e.value): e for e in result.entities}
+    wrong = by_page[(1, near)]
+    assert wrong.state is EntityState.FAILED
+    pointed = [
+        (v.page, v.agrees, v.value) for v in result.evidence(wrong) if v.kind == "near_confirmed"
+    ]
+    assert pointed == [(0, False, _OWN), (2, False, _OWN)], "o número distante não é parecido"
+    right = by_page[(0, _OWN)]
+    assert all(v.kind != "near_confirmed" for v in result.evidence(right)), "só o que falha aponta"
+
+
 def test_an_occurrence_keeps_its_id_when_the_document_is_read_in_windows():
     """O id não depende da janela: lidas uma a uma ou juntas, as ocorrências são as mesmas."""
     doc = make_pdf(
