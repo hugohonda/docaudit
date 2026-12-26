@@ -160,7 +160,7 @@ contradizem a ocorrência, sem modelo:
 | `same_page` | o mesmo valor na mesma página, por outra fonte: a tarja, pelo texto, e o corpo, por um leitor |
 | `same_document` | o mesmo valor em outra página |
 | `near_miss` | outro valor do mesmo campo, na mesma página e por outra fonte, a até `NEAR_MISS_DISTANCE` caracteres: indício de leitura errada de um dos dois |
-| `near_confirmed` | num valor que falha a regra com redundância, outro valor do mesmo campo, em outra página, que confere a regra a até `NEAR_MISS_DISTANCE` caracteres: o valor que a leitura provavelmente errou |
+| `near_confirmed` | num valor que falha a regra com redundância, outro valor do mesmo campo, em outra página, que confere a regra a até `NEAR_MISS_DISTANCE` caracteres. A proximidade é um fato, não um veredito: dois identificadores distintos também podem estar próximos |
 
 Numa digitalização com camada de OCR, a camada conta como leitura de um motor.
 A exceção é a linha desenhada com tinta por cima da imagem (`Chunk.inked`): a

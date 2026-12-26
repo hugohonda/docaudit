@@ -797,10 +797,11 @@ type EvidenceKind = Literal[
 """De onde vem uma evidência sobre uma ocorrência; ver `Result.evidence`."""
 
 NEAR_MISS_DISTANCE = 3
-"""Quantos caracteres podem diferir entre duas chaves do mesmo tamanho num `near_miss`.
+"""Quantos caracteres podem diferir entre duas chaves do mesmo tamanho.
 
-Parâmetro nomeado, não calibrado: um identificador a até três caracteres de
-outro, do mesmo campo e na mesma página, lido por outra fonte.
+Vale para o `near_miss`, um valor do mesmo campo na mesma página lido por
+outra fonte, e para o `near_confirmed`, um valor do mesmo campo em outra
+página que confere a regra. Parâmetro nomeado, não calibrado.
 """
 
 
