@@ -99,6 +99,15 @@ a verificação declara em `Check.redundant`. Num CPF, a maioria das trocas de
 um dígito falha o dígito verificador, mas não todas: o estado `confirmed` é
 evidência forte, não prova ([Limites](limits.md#comportamentos-conhecidos)).
 
+O peso de `confirmed` depende da regra de cada campo. Dois dígitos
+verificadores, como no CPF, no CNPJ e na CNH, ou o módulo 97 do número de
+processo, deixam passar poucas leituras erradas. Um dígito só deixa passar
+mais: é o caso do PIS e da chave de acesso. No título de eleitor, o segundo
+dígito confere só a UF e o primeiro, e por isso a sequência fica com um dígito
+só. Nesses campos, um número qualquer da mesma forma confere por acaso cerca
+de uma vez em cada onze. A forma do campo é o que os protege de números de
+outro tipo; o `confirmed` deles pesa menos que o de um CPF.
+
 O que não casa com a forma de nenhum campo não tem estado. Um valor que a
 leitura deformou não aparece em `Result.entities`, e uma página sem valor
 `failed` não está por isso certa ([Limites](limits.md#comportamentos-conhecidos)).
@@ -131,7 +140,7 @@ o leitor caro numa falha que não é do campo.
 | campo | `kind` | forma | regra |
 |---|---|---|---|
 | PIS, PASEP ou NIT | `PIS` | `123.45678.90-1`, ou qualquer pontuação depois de `PIS`, `PASEP` ou `NIT` | um dígito em módulo 11 |
-| título de eleitor | `título de eleitor` | `1234 5678 0132`, ou qualquer pontuação depois de `Título de Eleitor`. Os treze dígitos de São Paulo e Minas Gerais só casam depois do rótulo | dois dígitos em módulo 11, e a UF de 01 a 28 |
+| título de eleitor | `título de eleitor` | `1234 5678 0132`, fora de uma sequência mais longa de grupos de quatro, ou qualquer pontuação depois de `Título de Eleitor`. Os treze dígitos de São Paulo e Minas Gerais só casam depois do rótulo | dois dígitos em módulo 11, e a UF de 01 a 28 |
 | CNH | `CNH` | onze dígitos depois de `CNH` ou `Registro` | dois dígitos verificadores |
 
 A CNH é impressa como onze dígitos soltos, que nada distingue de outro
