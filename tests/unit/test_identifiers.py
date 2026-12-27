@@ -135,3 +135,11 @@ def test_a_run_of_number_groups_or_a_phone_matches_no_field(text):
 
 def test_a_voter_id_next_to_a_word_still_matches():
     assert _kinds("Título 7513 1377 2879 Zona 012") == ["título de eleitor"]
+
+
+def test_a_year_followed_by_two_words_is_not_a_voter_id():
+    assert _kinds("em 2019 para cada caso") == []
+
+
+def test_a_voter_id_with_one_misread_digit_per_group_still_matches():
+    assert _kinds("7S13 1377 2879") == ["título de eleitor"]

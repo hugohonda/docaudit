@@ -140,7 +140,7 @@ o leitor caro numa falha que não é do campo.
 | campo | `kind` | forma | regra |
 |---|---|---|---|
 | PIS, PASEP ou NIT | `PIS` | `123.45678.90-1`, ou qualquer pontuação depois de `PIS`, `PASEP` ou `NIT` | um dígito em módulo 11 |
-| título de eleitor | `título de eleitor` | `1234 5678 0132`, fora de uma sequência mais longa de grupos de quatro, ou qualquer pontuação depois de `Título de Eleitor`. Os treze dígitos de São Paulo e Minas Gerais só casam depois do rótulo | dois dígitos em módulo 11, e a UF de 01 a 28 |
+| título de eleitor | `título de eleitor` | `1234 5678 0132`, com ao menos um dígito em cada grupo e fora de uma sequência mais longa de grupos de quatro, ou qualquer pontuação depois de `Título de Eleitor`. Os treze dígitos de São Paulo e Minas Gerais só casam depois do rótulo | dois dígitos em módulo 11, e a UF de 01 a 28 |
 | CNH | `CNH` | onze dígitos depois de `CNH` ou `Registro` | dois dígitos verificadores |
 
 A CNH é impressa como onze dígitos soltos, que nada distingue de outro

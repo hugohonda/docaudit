@@ -1026,6 +1026,9 @@ com qualquer pontuação, como o CPF. Entra por `IDENTIFIERS`.
 # com dígito colado por um espaço.
 _NOT_AFTER_GROUP = "(?<![0-9A-Za-z]{3}[0-9][^\\S\\n])"
 _NOT_BEFORE_GROUP = "(?![^\\S\\n][0-9][0-9A-Za-z]{3})"
+# Cada grupo tem ao menos um dígito: um ano seguido de duas palavras de quatro
+# letras ("2019 pela Lei") também tem a forma de três grupos de quatro.
+_VOTER_GROUP = rf"(?=[0-9A-Za-z]{{0,3}}[0-9]){_SLOT}{{4}}"
 
 
 def _voter_id_is_valid(printed: str) -> bool:
@@ -1051,7 +1054,7 @@ VOTER_ID = Check(
         _CODE_START
         + _NOT_AFTER_GROUP
         + _HAS_DIGIT_SPACED
-        + rf"{_SLOT}{{4}}[^\S\n]{_SLOT}{{4}}[^\S\n]{_SLOT}{{4}}"
+        + rf"{_VOTER_GROUP}[^\S\n]{_VOTER_GROUP}[^\S\n]{_VOTER_GROUP}"
         + _CODE_END
         + _NOT_BEFORE_GROUP
     ),

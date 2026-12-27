@@ -18,6 +18,8 @@ Antes da 1.0.0, a API pode mudar numa versão menor.
 - `VOTER_ID`: a forma não casa mais três grupos de quatro dentro de uma sequência mais longa, como
   a chave de acesso impressa em grupos de quatro, o número de um cartão ou uma linha de anos numa
   tabela. Como sinal, esses números encaminhavam a página por uma falha que não era do título.
+- `VOTER_ID`: cada grupo da forma precisa de ao menos um dígito. Um ano seguido de duas palavras de
+  quatro letras (`2019 para cada`) casava a forma e falhava na regra.
 
 ## [0.1.0.dev7] - 2026-12-01
 
