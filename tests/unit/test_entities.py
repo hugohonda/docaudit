@@ -415,3 +415,26 @@ def test_a_whole_id_at_the_end_of_a_line_does_not_take_the_next_line():
     below = _line(page, 0.2, "25 de março")
     (cpf,) = entities_of([CPF], page, [whole, below])
     assert (cpf.value, cpf.chunk_ids) == ("529.982.247-25", (whole.id,))
+
+
+def test_an_id_with_a_blank_beside_a_separator_comes_out_whole_only_when_it_closes():
+    page = make_page(0)
+    after = _line(page, 0.1, "RG 7.728.843 e CPF n.º 529.982.247- 25, e outro")
+    before = _line(page, 0.2, "PROCESSO N 9001087-60.2022 .8.26. 0390 TRATA-SE")
+    company = _line(page, 0.3, "Ltda., 11.222.333 /0001-81")
+    fails = _line(page, 0.4, "529.982.247- 26 e 11.222.333/0001- 82")
+    found = entities_of([CPF, CNPJ, CNJ], page, [after, before, company, fails])
+    assert [(e.kind, e.value, e.state) for e in found] == [
+        ("CPF", "529.982.247-25", EntityState.CONFIRMED),
+        ("CNJ", "9001087-60.2022.8.26.0390", EntityState.CONFIRMED),
+        ("CNPJ", "11.222.333/0001-81", EntityState.CONFIRMED),
+    ]
+    assert FailsCheck(CPF).failing(page, [fails]) == []
+
+
+def test_an_amount_and_bare_digits_that_close_the_check_digit_are_not_a_cpf():
+    """Os dígitos fecham, mas falta o separador do campo: pode ser outro número."""
+    page = make_page(0)
+    amount = _line(page, 0.1, "saldo de R$ 529.982.247,25 e R$ 529.982.247, 25")
+    bare = _line(page, 0.2, "protocolo 52998224725, RG 529982247-25, tabela 529 982 247 25")
+    assert entities_of([CPF], page, [amount, bare]) == []

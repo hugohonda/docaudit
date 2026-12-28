@@ -13,7 +13,8 @@ Antes da 1.0.0, a API pode mudar numa versão menor.
 - CPF, CNPJ e número de processo que quebram no fim da linha, depois de um separador
   (`529.982.247-` numa linha e `25` na seguinte), saem em `Result.entities`. Antes sumiam sem
   sinal nenhum. O valor sai inteiro, com as duas linhas em `chunk_ids`, e só quando a regra
-  confere: a junção que falha não vira valor nem encaminha a página.
+  confere: a junção que falha não vira valor nem encaminha a página. Vale o mesmo para um espaço
+  ao lado do separador, na mesma linha: `529.982.247- 25` sai `529.982.247-25`.
 - PP-OCR com `engine="openvino"`: as threads de inferência não ficam mais presas aos primeiros
   núcleos da máquina. No Linux o OpenVINO prende por padrão; com vários processos na mesma máquina,
   cada um com poucas threads, todos disputavam os mesmos núcleos e o resto ficava parado. Medido com
