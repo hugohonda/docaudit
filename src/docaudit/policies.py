@@ -234,6 +234,8 @@ class Check:
 
     O leitor às vezes troca o hífen do CPF por ponto ou barra: `529.982.247.25`.
     Se os dígitos fecham, é o CPF; se não fecham, é outro número, e não sai.
+    O CPF, o CNPJ e o número de processo que continuam na linha seguinte também
+    entram aqui, e saem sem a quebra: `529.982.247-` e `25`.
     O valor conta só onde `pattern` e `labeled` não casaram, sai em
     `Result.entities`, e não encaminha a página, como `labeled`.
     """
@@ -368,6 +370,20 @@ _CNPJ_LABELED = re.compile(
     + r"(?P<value>(?:[0-9][.\-/ ]?){13}[0-9])(?!\d)"
 )
 
+# Numa margem estreita o id quebra depois de um separador: `529.982.247-` numa
+# linha e `25` na outra. A forma padrão não atravessa a linha, porque a seguinte
+# pode ser de outra coluna. Aqui atravessa, e o valor só conta quando a regra
+# confere: a junção que falha não vira valor nem sinal.
+_WRAP = r"(?:[^\S\n]*\n[^\S\n]*)?"
+_WRAPS = r"(?=[0-9.\-/]*[.\-/][^\S\n]*\n[^\S\n]*[0-9])"
+_WRAP_AT_SEPARATOR = re.compile(r"(?<=[.\-/])[^\S\n]*\n[^\S\n]*")
+
+
+def _wrapped(*parts: str) -> str:
+    """A forma padrão só com dígitos, que atravessa a linha depois de um separador."""
+    return r"(?<![\w.\-/])" + _WRAPS + _WRAP.join(parts) + r"(?![\w\-/]|[.,][0-9])"
+
+
 CPF = Check(
     "CPF",
     re.compile(
@@ -379,7 +395,8 @@ CPF = Check(
     redundant=True,
     labeled=_CPF_LABELED,
     valid_only=re.compile(
-        r"(?<![\d.\-/])[0-9]{3}\.[0-9]{3}\.[0-9]{3}[./][0-9]{2}(?![\d\-/]|[.,][0-9])"
+        r"(?<![\d.\-/])[0-9]{3}\.[0-9]{3}\.[0-9]{3}[./][0-9]{2}(?![\d\-/]|[.,][0-9])|"
+        + _wrapped(r"[0-9]{3}\.", r"[0-9]{3}\.", "[0-9]{3}-", "[0-9]{2}")
     ),
 )
 """CPF na pontuação canônica, pelos dois dígitos verificadores em módulo 11.
@@ -398,6 +415,9 @@ CNPJ = Check(
     _cnpj_is_valid,
     redundant=True,
     labeled=_CNPJ_LABELED,
+    valid_only=re.compile(
+        _wrapped(r"[0-9]{2}\.", r"[0-9]{3}\.", "[0-9]{3}/", "[0-9]{4}-", "[0-9]{2}")
+    ),
     unproven=_cnpj_has_letter,
 )
 """CNPJ numérico ou alfanumérico.
@@ -421,6 +441,9 @@ CNJ = Check(
     ),
     _cnj_is_valid,
     redundant=True,
+    valid_only=re.compile(
+        _wrapped("[0-9]{7}-", r"[0-9]{2}\.", r"[0-9]{4}\.", r"[0-9]\.", r"[0-9]{2}\.", "[0-9]{4}")
+    ),
 )
 """Número único de processo, NNNNNNN-DD.AAAA.J.TR.OOOO.
 
@@ -1166,7 +1189,7 @@ def _matches(
         taken = [(m[0], m[1]) for m in found]
         for match in check.valid_only.finditer(text):
             begin, end = match.span()
-            value = " ".join(match.group(0).split())
+            value = " ".join(_WRAP_AT_SEPARATOR.sub("", match.group(0)).split())
             if any(b <= begin < e for b, e in taken) or not check.is_valid(value):
                 continue
             found.append((begin, end, value, True, touched(begin, end)))
