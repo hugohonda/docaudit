@@ -377,3 +377,64 @@ def test_document_doubts_include_garbled_lines_and_read_takes_entities():
             ("CPF", "529.982.247-27"),
         ]
         assert doubts[0].chunk.text == "Item � lido"
+
+
+def test_an_id_that_wraps_after_a_separator_comes_out_whole_with_both_lines():
+    page = make_page(0)
+    lines = [
+        _line(page, 0.10, "de titularidade do credor, CPF 529.982.247-"),
+        _line(page, 0.15, "25 enquanto ocupante do cargo; CNPJ 11.222.333/"),
+        _line(page, 0.20, "0001-81, nos autos 9001087-60.2022.8.26."),
+        _line(page, 0.25, "0390."),
+    ]
+    found = entities_of([CPF, CNPJ, CNJ], page, lines)
+    assert [(e.kind, e.value, e.state) for e in found] == [
+        ("CPF", "529.982.247-25", EntityState.CONFIRMED),
+        ("CNPJ", "11.222.333/0001-81", EntityState.CONFIRMED),
+        ("CNJ", "9001087-60.2022.8.26.0390", EntityState.CONFIRMED),
+    ]
+    assert [e.chunk_ids for e in found] == [
+        (lines[0].id, lines[1].id),
+        (lines[1].id, lines[2].id),
+        (lines[2].id, lines[3].id),
+    ]
+
+
+def test_a_wrapped_id_that_fails_is_neither_a_value_nor_a_signal():
+    """A linha seguinte pode ser de outra coluna: `25` vira valor, `31` não."""
+    page = make_page(0)
+    cut = _line(page, 0.1, "CPF 529.982.247-")
+    other_column = _line(page, 0.2, "31 de março")
+    assert entities_of([CPF], page, [cut, other_column]) == []
+    assert FailsCheck(CPF).failing(page, [cut, other_column]) == []
+
+
+def test_a_whole_id_at_the_end_of_a_line_does_not_take_the_next_line():
+    page = make_page(0)
+    whole = _line(page, 0.1, "CPF 529.982.247-25")
+    below = _line(page, 0.2, "25 de março")
+    (cpf,) = entities_of([CPF], page, [whole, below])
+    assert (cpf.value, cpf.chunk_ids) == ("529.982.247-25", (whole.id,))
+
+
+def test_an_id_with_a_blank_beside_a_separator_comes_out_whole_only_when_it_closes():
+    page = make_page(0)
+    after = _line(page, 0.1, "RG 7.728.843 e CPF n.º 529.982.247- 25, e outro")
+    before = _line(page, 0.2, "PROCESSO N 9001087-60.2022 .8.26. 0390 TRATA-SE")
+    company = _line(page, 0.3, "Ltda., 11.222.333 /0001-81")
+    fails = _line(page, 0.4, "529.982.247- 26 e 11.222.333/0001- 82")
+    found = entities_of([CPF, CNPJ, CNJ], page, [after, before, company, fails])
+    assert [(e.kind, e.value, e.state) for e in found] == [
+        ("CPF", "529.982.247-25", EntityState.CONFIRMED),
+        ("CNJ", "9001087-60.2022.8.26.0390", EntityState.CONFIRMED),
+        ("CNPJ", "11.222.333/0001-81", EntityState.CONFIRMED),
+    ]
+    assert FailsCheck(CPF).failing(page, [fails]) == []
+
+
+def test_an_amount_and_bare_digits_that_close_the_check_digit_are_not_a_cpf():
+    """Os dígitos fecham, mas falta o separador do campo: pode ser outro número."""
+    page = make_page(0)
+    amount = _line(page, 0.1, "saldo de R$ 529.982.247,25 e R$ 529.982.247, 25")
+    bare = _line(page, 0.2, "protocolo 52998224725, RG 529982247-25, tabela 529 982 247 25")
+    assert entities_of([CPF], page, [amount, bare]) == []

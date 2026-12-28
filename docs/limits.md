@@ -42,6 +42,16 @@ precisa conhecer antes de confiar num resultado.
   quando são a maioria.
 - **A página inclinada não é endireitada.** Só os quatro giros de um quarto
   de volta são tratados.
+- **O identificador partido em duas linhas só sai quando confere.** O CPF, o
+  CNPJ e o número de processo que quebram depois de um separador são juntados
+  à linha seguinte na ordem de leitura. Se a junção falha a verificação, o
+  valor não sai e a página não recebe sinal: a linha seguinte pode ser de
+  outra coluna. O que quebra no meio de um grupo de dígitos não é juntado.
+  O espaço ao lado do separador, como `529.982.247- 25`, segue a mesma regra.
+- **O número sem pontuação e sem rótulo não é um identificador.** Onze dígitos
+  soltos podem ser um CPF, um telefone ou um protocolo, mesmo quando o dígito
+  verificador fecha. Sem o rótulo ao lado, o valor não sai e a página não
+  recebe sinal. Depois de `CPF` ou `CNPJ`, qualquer pontuação vale.
 - **A linha detectada e não lida não tem texto.** O manuscrito, a cópia
   fraca e a foto deixam caixas em `Page.unread_lines`, quando o leitor é o
   PP-OCR. Quando são a maioria da página, `Result.review()` a lista com
