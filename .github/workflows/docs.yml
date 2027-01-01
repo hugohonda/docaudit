@@ -22,7 +22,7 @@ jobs:
         with:
           persist-credentials: false
           fetch-depth: 0          # mkdocs-material usa a data do git nas páginas
-      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
           version: "0.13.6"
           # Sem cache: o que publica não lê um cache que outro workflow pode ter escrito.
@@ -30,7 +30,7 @@ jobs:
       # O pacote entra junto: o mkdocstrings importa `docaudit` para gerar a referência.
       - run: uv sync --locked --no-default-groups --group docs
       - run: uv run mkdocs build --strict
-      - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
+      - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
         with:
           path: site
 
