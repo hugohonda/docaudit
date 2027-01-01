@@ -57,7 +57,7 @@ tesseract = ["pytesseract>=0.3"]
 ppocr = [
   "rapidocr>=3.4,<4",
   "onnxruntime>=1.20",
-  "opencv-python-headless<4.14; platform_machine == 'arm64' or platform_machine == 'aarch64'",
+  "opencv-python-headless<5.2; platform_machine == 'arm64' or platform_machine == 'aarch64'",
 ]
 # O leitor `vlm` fala com o llama-server só com a biblioteca padrão.
 vlm = []
@@ -65,7 +65,7 @@ vlm = []
 openvino = [
   "rapidocr>=3.4,<4",
   "openvino>=2025.1",
-  "opencv-python-headless<4.14; platform_machine == 'arm64' or platform_machine == 'aarch64'",
+  "opencv-python-headless<5.2; platform_machine == 'arm64' or platform_machine == 'aarch64'",
 ]
 # O detector de layout `PPDocLayout`, em ONNX Runtime.
 layout = ["onnxruntime>=1.20", "numpy>=2"]
